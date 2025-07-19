@@ -92,11 +92,15 @@ fn main() {
 
                 let header = KafkaMessageHeader {
                     // This is definitely a hack
-                    message_size: (size_of::<ApiVersionReply>() as u32).into(),
+                    message_size: (size_of::<ApiVersionReply>() as u32
+                        + size_of::<KafkaMessageHeader>() as u32
+                        - 4)
+                    .into(),
                     correlation_id: km.correlation_id,
                     error_code: 0.into(),
                 };
 
+                println!("{:?}", header);
                 println!("{:?}", kr);
                 println!("{:#04X?}", kr.as_bytes());
 
