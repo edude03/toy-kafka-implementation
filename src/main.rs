@@ -1,7 +1,7 @@
 #![allow(unused_imports)]
 use std::{
     fmt::write,
-    io::{Read, Write},
+    io::{BufWriter, Read, Write},
     net::{TcpListener, TcpStream},
 };
 use zerocopy::big_endian::*;
@@ -94,12 +94,15 @@ fn main() {
                     error_code: 0.into(),
                 };
 
+                let mut writer = BufWriter::new(stream);
+
                 println!("Sending reply");
-                header.write_to_io(&mut stream);
-                kr.write_to_io(&mut stream);
+                writer.write_all(header.as_bytes()).unwrap();
                 println!("Flushing");
-                stream.flush();
-                stream.shutdown(std::net::Shutdown::Both).unwrap();
+                let out = writer.write_all(kr.as_bytes()).unwrap();
+                println!("Flushing");
+                writer.flush().unwrap();
+                // stream.shutdown(std::net::Shutdown::Both).unwrap();
                 println!("Done");
             }
             Err(e) => {
