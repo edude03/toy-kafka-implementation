@@ -24,6 +24,7 @@ struct KafkaReply {
 }
 
 #[derive(Debug, KnownLayout, IntoBytes, Immutable)]
+#[repr(C)]
 struct ApiVersionItem {
     api_key: u8,
     min_version: U16,
@@ -45,6 +46,7 @@ enum KafkaRequestType {
 }
 
 #[derive(Debug, FromBytes, KnownLayout, Immutable, IntoBytes)]
+#[repr(C)]
 struct KafkaMessageHeader {
     message_size: U32,
     correlation_id: U32,
@@ -96,7 +98,7 @@ fn main() {
                 };
 
                 println!("{:?}", kr);
-                println!("{:?}", kr.as_bytes());
+                println!("{:#04X?}", kr.as_bytes());
 
                 let mut writer = BufWriter::new(stream);
 
