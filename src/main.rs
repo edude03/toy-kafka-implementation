@@ -4,14 +4,14 @@ use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},
 };
-
+use zerocopy::big_endian::*;
 use zerocopy::{FromBytes, IntoBytes};
 use zerocopy_derive::{AsBytes, FromBytes, FromZeros, Immutable, IntoBytes, KnownLayout};
 
 #[derive(Debug, FromBytes, KnownLayout, Immutable)]
 #[repr(C)]
 struct KafkaMessage {
-    message_size: u32, // [u8; 4],
+    message_size: U32, // [u8; 4],
     request_api_key: [u8; 2],
     request_api_version: [u8; 2],
     correlation_id: u32,
@@ -46,10 +46,7 @@ fn main() {
                     correlation_id: km.correlation_id,
                 };
 
-                let message_math = (km.message_size - 4) as u8;
-                println!("Message size is {}", message_math);
-
-                let mut body = [0x0, message_math];
+                let mut body = Vec::<u8>::with_capacity(km.message_size.get() as usize);
 
                 stream.read_exact(&mut body);
 
