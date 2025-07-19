@@ -87,10 +87,16 @@ fn main() {
                     _ => panic!(),
                 };
 
-                let reply = kr.as_bytes();
+                let header = KafkaMessageHeader {
+                    // This is definitely a hack
+                    message_size: (size_of::<ApiVersionReply>() as u32).into(),
+                    correlation_id: km.correlation_id,
+                    error_code: 0.into(),
+                };
 
                 println!("Sending reply");
-                let _ = stream.write_all(&reply);
+                header.write_to_io(&mut stream);
+                kr.write_to_io(&mut stream);
                 println!("Flushing");
                 stream.flush();
                 stream.shutdown(std::net::Shutdown::Both).unwrap();
