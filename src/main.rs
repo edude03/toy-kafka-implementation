@@ -107,11 +107,9 @@ fn main() {
 
                 println!("Sending reply");
                 writer.write_all(header.as_bytes()).unwrap();
-                println!("Flushing");
                 let out = writer.write_all(kr.as_bytes()).unwrap();
                 println!("Flushing");
                 writer.flush().unwrap();
-                // stream.shutdown(std::net::Shutdown::Both).unwrap();
                 println!("Done");
             }
             Err(e) => {
