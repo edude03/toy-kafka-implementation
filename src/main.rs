@@ -12,8 +12,8 @@ use zerocopy_derive::{AsBytes, FromBytes, FromZeros, Immutable, IntoBytes, Known
 #[repr(C)]
 struct KafkaMessage {
     message_size: U32, // [u8; 4],
-    request_api_key: [u8; 2],
-    request_api_version: [u8; 2],
+    request_api_key: U16,
+    request_api_version: U16,
     correlation_id: U32,
 }
 
@@ -23,12 +23,34 @@ struct KafkaReply {
     correlation_id: u32,
 }
 
-#[derive(Debug, FromBytes, KnownLayout, Immutable, IntoBytes)]
+#[derive(Debug, IntoBytes, Immutable)]
+struct ApiVersionItem {
+    api_key: u8,
+    min_version: U16,
+    max_version: U16,
+}
+
+#[derive(Debug, KnownLayout, Immutable, IntoBytes)]
 struct ApiVersionReply {
+    array_length: u8,              // TODO, derive this as part of some serialize method
+    api_version_1: ApiVersionItem, // TODO, should be an array of ArrayItem
+    throttle_time: U32,            // TODO, should be part of serializer
+    tag_buffer: u8,
+}
+
+#[repr(u16)]
+enum KafkaRequestType {
+    ApiVersion = 18,
+}
+
+#[derive(Debug, FromBytes, KnownLayout, Immutable, IntoBytes)]
+struct KafkaMessageHeader {
     message_size: U32,
     correlation_id: U32,
     error_code: U16,
 }
+
+const ApiVersionRequest: u16 = 18; // V4, todo fill out with the rest of consts
 
 fn main() {
     // You can use print statements as follows for debugging, they'll be visible when running tests.
@@ -48,15 +70,22 @@ fn main() {
                 let km = KafkaMessage::read_from_io(&mut stream).unwrap();
                 println!("Got message {:?}", km);
 
-                let kr = ApiVersionReply {
-                    correlation_id: km.correlation_id,
-                    message_size: 0.into(),
-                    error_code: 35.into(),
-                };
-
                 let mut body = Vec::<u8>::with_capacity(km.message_size.get() as usize);
-
                 stream.read_exact(&mut body);
+
+                let kr = match km.request_api_key.get() {
+                    ApiVersionRequest => ApiVersionReply {
+                        array_length: 1 + 1, // It's 1 indexed, 0 = null, 1 = empty TODO: Handle in serialize
+                        api_version_1: ApiVersionItem {
+                            api_key: 4,
+                            min_version: U16::from(0),
+                            max_version: U16::from(4),
+                        },
+                        throttle_time: 0.into(),
+                        tag_buffer: 0.into(),
+                    },
+                    _ => panic!(),
+                };
 
                 let reply = kr.as_bytes();
 
