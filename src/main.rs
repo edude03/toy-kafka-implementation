@@ -14,13 +14,20 @@ struct KafkaMessage {
     message_size: U32, // [u8; 4],
     request_api_key: [u8; 2],
     request_api_version: [u8; 2],
-    correlation_id: u32,
+    correlation_id: U32,
 }
 
 #[derive(Debug, FromBytes, KnownLayout, Immutable, IntoBytes)]
 struct KafkaReply {
     message_size: u32,
     correlation_id: u32,
+}
+
+#[derive(Debug, FromBytes, KnownLayout, Immutable, IntoBytes)]
+struct ApiVersionReply {
+    message_size: U32,
+    correlation_id: U32,
+    error_code: U16,
 }
 
 fn main() {
@@ -41,9 +48,10 @@ fn main() {
                 let km = KafkaMessage::read_from_io(&mut stream).unwrap();
                 println!("Got message {:?}", km);
 
-                let kr = KafkaReply {
-                    message_size: 0,
+                let kr = ApiVersionReply {
                     correlation_id: km.correlation_id,
+                    message_size: 0.into(),
+                    error_code: 35.into(),
                 };
 
                 let mut body = Vec::<u8>::with_capacity(km.message_size.get() as usize);
