@@ -26,7 +26,7 @@ struct KafkaReply {
 #[derive(Debug, KnownLayout, IntoBytes, Immutable)]
 #[repr(C)]
 struct ApiVersionItem {
-    api_key: u8,
+    api_key: U16,
     min_version: U16,
     max_version: U16,
 }
@@ -80,7 +80,7 @@ fn main() {
                     ApiVersionRequest => ApiVersionReply {
                         array_length: 1 + 1, // It's 1 indexed, 0 = null, 1 = empty TODO: Handle in serialize
                         api_version_1: ApiVersionItem {
-                            api_key: 4,
+                            api_key: 4.into(),
                             min_version: U16::from(0),
                             max_version: U16::from(4),
                         },
