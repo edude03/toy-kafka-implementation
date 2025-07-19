@@ -8,9 +8,10 @@ use std::{
 use zerocopy::{FromBytes, IntoBytes};
 use zerocopy_derive::{AsBytes, FromBytes, FromZeros, Immutable, IntoBytes, KnownLayout};
 
-#[derive(Debug, FromBytes, KnownLayout, Immutable, IntoBytes)]
+#[derive(Debug, FromBytes, KnownLayout, Immutable)]
+#[repr(C)]
 struct KafkaMessage {
-    message_size: [u8; 4],
+    message_size: u32, // [u8; 4],
     request_api_key: [u8; 2],
     request_api_version: [u8; 2],
     correlation_id: u32,
@@ -35,12 +36,9 @@ fn main() {
             Ok(mut stream) => {
                 println!("accepted new connection");
 
-                let mut buf = [0x0; std::mem::size_of::<KafkaMessage>()];
-                stream.read_exact(&mut buf);
+                println!("Decoding message header");
 
-                println!("Decoding message");
-                let km = KafkaMessage::ref_from_bytes(&buf).unwrap();
-
+                let km = KafkaMessage::read_from_io(&mut stream).unwrap();
                 println!("Got message {:?}", km);
 
                 let kr = KafkaReply {
@@ -48,7 +46,14 @@ fn main() {
                     correlation_id: km.correlation_id,
                 };
 
-                let reply = km.as_bytes();
+                let message_math = (km.message_size - 4) as u8;
+                println!("Message size is {}", message_math);
+
+                let mut body = [0x0, message_math];
+
+                stream.read_exact(&mut body);
+
+                let reply = kr.as_bytes();
 
                 println!("Sending reply");
                 let _ = stream.write_all(&reply);
