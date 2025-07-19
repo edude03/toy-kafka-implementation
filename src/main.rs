@@ -38,7 +38,10 @@ fn main() {
                 let mut buf = [0x0; std::mem::size_of::<KafkaMessage>()];
                 stream.read_exact(&mut buf);
 
+                println!("Decoding message");
                 let km = KafkaMessage::ref_from_bytes(&buf).unwrap();
+
+                println!("Got message {:?}", km);
 
                 let kr = KafkaReply {
                     message_size: 0,
@@ -46,8 +49,12 @@ fn main() {
                 };
 
                 let reply = km.as_bytes();
+
+                println!("Sending reply");
                 let _ = stream.write_all(&reply);
+                println!("Flushing");
                 stream.flush();
+                println!("Done");
             }
             Err(e) => {
                 println!("error: {}", e);
