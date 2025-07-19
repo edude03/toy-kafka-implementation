@@ -23,7 +23,7 @@ struct KafkaReply {
     correlation_id: u32,
 }
 
-#[derive(Debug, IntoBytes, Immutable)]
+#[derive(Debug, KnownLayout, IntoBytes, Immutable)]
 struct ApiVersionItem {
     api_key: u8,
     min_version: U16,
@@ -31,6 +31,7 @@ struct ApiVersionItem {
 }
 
 #[derive(Debug, KnownLayout, Immutable, IntoBytes)]
+#[repr(C)]
 struct ApiVersionReply {
     array_length: u8,              // TODO, derive this as part of some serialize method
     api_version_1: ApiVersionItem, // TODO, should be an array of ArrayItem
@@ -81,8 +82,8 @@ fn main() {
                             min_version: U16::from(0),
                             max_version: U16::from(4),
                         },
-                        throttle_time: 0.into(),
-                        tag_buffer: 0.into(),
+                        throttle_time: 255.into(),
+                        tag_buffer: 128.into(),
                     },
                     _ => panic!(),
                 };
@@ -93,6 +94,9 @@ fn main() {
                     correlation_id: km.correlation_id,
                     error_code: 0.into(),
                 };
+
+                println!("{:?}", kr);
+                println!("{:?}", kr.as_bytes());
 
                 let mut writer = BufWriter::new(stream);
 
