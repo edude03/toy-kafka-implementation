@@ -56,6 +56,7 @@ fn main() {
                 let _ = stream.write_all(&reply);
                 println!("Flushing");
                 stream.flush();
+                stream.shutdown(std::net::Shutdown::Both).unwrap();
                 println!("Done");
             }
             Err(e) => {
