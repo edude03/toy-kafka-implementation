@@ -41,11 +41,6 @@ struct ApiVersionReply {
     tag_buffer: u8,
 }
 
-#[repr(u16)]
-enum KafkaRequestType {
-    ApiVersion = 18,
-}
-
 #[derive(Debug, FromBytes, KnownLayout, Immutable, IntoBytes)]
 #[repr(C)]
 struct KafkaMessageHeader {
@@ -106,13 +101,14 @@ fn main() {
                 println!("{:?}", kr);
                 println!("{:#04X?}", kr.as_bytes());
 
-                let mut writer = BufWriter::new(stream);
-
                 println!("Sending reply");
-                writer.write_all(header.as_bytes()).unwrap();
-                let out = writer.write_all(kr.as_bytes()).unwrap();
+                header.write_to_io(&mut stream).unwrap();
+                kr.write_to_io(&mut stream).unwrap();
+
                 println!("Flushing");
-                writer.flush().unwrap();
+                stream.flush().unwrap();
+                stream.shutdown(std::net::Shutdown::Both).unwrap();
+
                 println!("Done");
             }
             Err(e) => {
