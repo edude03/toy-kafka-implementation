@@ -11,7 +11,6 @@ use zerocopy_derive::{AsBytes, FromBytes, FromZeros, Immutable, IntoBytes, Known
 #[derive(Debug, FromBytes, KnownLayout, Immutable)]
 #[repr(C)]
 struct KafkaMessage {
-    message_size: U32, // [u8; 4],
     request_api_key: U16,
     request_api_version: U16,
     correlation_id: U32,
@@ -75,12 +74,20 @@ fn main() {
                 loop {
                     println!("accepted new connection");
 
+                    let mut message_size = [0x0; 4];
+                    stream.read_exact(&mut message_size);
+                    let correct_message_size = u32::from_be_bytes(message_size);
+
+                    println!("We have {} bytes to read", correct_message_size);
+
                     println!("Decoding message header");
 
                     let km = KafkaMessage::read_from_io(&mut stream).unwrap();
-                    // println!("Got message {:?}", km);
 
-                    let mut body = Vec::<u8>::with_capacity(km.message_size.get() as usize);
+                    // Quick math how much data there is - how much we read
+                    let left = correct_message_size - size_of::<KafkaMessage>() as u32;
+
+                    let mut body = Vec::<u8>::with_capacity(left as usize);
                     stream.read_exact(&mut body);
 
                     println!("Got a KafkaMessage {:?}", km);
@@ -103,7 +110,7 @@ fn main() {
                             Ok(out)
                         }
                         ApiVersionRequest => Err(35),
-                        _ => panic!(),
+                        _ => Err(35),
                     };
 
                     let header = match &message_bytes {
