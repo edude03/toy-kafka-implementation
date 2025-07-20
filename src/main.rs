@@ -29,6 +29,7 @@ struct ApiVersionItem {
     api_key: U16,
     min_version: U16,
     max_version: U16,
+    tag_buffer: u8,
 }
 
 #[derive(Debug, KnownLayout, Immutable, IntoBytes)]
@@ -80,9 +81,10 @@ fn main() {
                     ApiVersionRequest => ApiVersionReply {
                         array_length: 1 + 1, // It's 1 indexed, 0 = null, 1 = empty TODO: Handle in serialize
                         api_version_1: ApiVersionItem {
-                            api_key: 4.into(),
+                            api_key: 18.into(),
                             min_version: U16::from(0),
                             max_version: U16::from(4),
+                            tag_buffer: 0,
                         },
                         throttle_time: 255.into(),
                         tag_buffer: 128.into(),
