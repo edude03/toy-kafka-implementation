@@ -128,17 +128,17 @@ fn main() {
                 writer.write_all(header.as_bytes()).unwrap();
 
                 if let Ok(message_bytes) = message_bytes {
-                    writer.write_all(&message_bytes).unwrap();
+                    writer.write(&message_bytes).unwrap();
                 }
 
                 println!("Flushing");
                 writer.flush().unwrap();
 
-                let res = stream.shutdown(std::net::Shutdown::Both);
+                // let res = stream.shutdown(std::net::Shutdown::Both);
 
-                if let Err(e) = res {
-                    println!("Failed to shutdown {:?}", e);
-                }
+                // if let Err(e) = res {
+                //     println!("Failed to shutdown {:?}", e);
+                // }
 
                 println!("Done");
             }
