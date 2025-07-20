@@ -87,7 +87,7 @@ fn main() {
                             tag_buffer: 0,
                         },
                         throttle_time: 255.into(),
-                        tag_buffer: 128.into(),
+                        tag_buffer: 0.into(),
                     },
                     _ => panic!(),
                 };
