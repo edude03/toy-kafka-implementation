@@ -8,7 +8,7 @@ use std::{
 use zerocopy::big_endian::*;
 use zerocopy::{FromBytes, IntoBytes};
 use zerocopy_derive::{AsBytes, FromBytes, FromZeros, Immutable, IntoBytes, KnownLayout};
-#[derive(FromBytes, KnownLayout, Immutable)]
+#[derive(Debug, FromBytes, KnownLayout, Immutable)]
 #[repr(C)]
 struct KafkaMessage {
     message_size: U32, // [u8; 4],
@@ -82,8 +82,10 @@ fn main() {
                 let mut body = Vec::<u8>::with_capacity(km.message_size.get() as usize);
                 stream.read_exact(&mut body);
 
+                println!("Got a KafkaMessage {:?}", km);
+
                 let message_bytes: Result<Vec<u8>, u8> = match km.request_api_key.get() {
-                    ApiVersionRequest if km.request_api_key == 4 => {
+                    ApiVersionRequest if km.request_api_version == 4 => {
                         let r = ApiVersionReplySuccess {
                             items: vec![ApiVersionItem {
                                 api_key: 18 as u16,
@@ -122,14 +124,15 @@ fn main() {
 
                 println!("Sending reply");
                 // header.write_to_io(&mut stream).unwrap();
-                stream.write_all(header.as_bytes()).unwrap();
+                let mut writer = BufWriter::new(&stream);
+                writer.write_all(header.as_bytes()).unwrap();
 
                 if let Ok(message_bytes) = message_bytes {
-                    stream.write_all(&message_bytes).unwrap();
+                    writer.write_all(&message_bytes).unwrap();
                 }
 
                 println!("Flushing");
-                stream.flush().unwrap();
+                writer.flush().unwrap();
 
                 let res = stream.shutdown(std::net::Shutdown::Both);
 
