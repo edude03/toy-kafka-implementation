@@ -10,6 +10,7 @@ struct KafkaMessage {
 }
 
 #[derive(Debug, DekuWrite)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 pub struct ApiVersionItem {
     pub api_key: u16,
     pub min_version: u16,
@@ -18,6 +19,7 @@ pub struct ApiVersionItem {
 }
 
 #[derive(Debug, DekuWrite)]
+#[deku(endian = "big")]
 pub struct ApiVersionReplySuccess {
     #[deku(update = "self.items.len()")]
     pub array_length: u8,
