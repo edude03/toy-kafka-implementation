@@ -1,10 +1,12 @@
 #![allow(unused_imports)]
-use codecrafters_kafka::{ApiVersionItem, ApiVersionReplySuccess};
+use codecrafters_kafka::{ApiVersionItem, ApiVersionReplySuccess, DescribeTopicPartitionsRequest};
+use deku::DekuContainerRead;
 use hexlit::hex;
 use std::{
     fmt::write,
     io::{BufWriter, Read, Write},
     net::{TcpListener, TcpStream},
+    ops::Add,
 };
 use zerocopy::big_endian::*;
 use zerocopy::{FromBytes, IntoBytes};
@@ -41,36 +43,37 @@ struct KafkaMessageHeader {
     error_code: U16,
 }
 
-#[derive(IntoBytes)]
-#[repr(C, packed)]
-struct Foo {
-    message_size: u8,
-    body: [u8],
-}
-
 const API_VERSION_REQUEST: u16 = 18; // V4, todo fill out with the rest of consts
 const DESCRIBE_TOPIC_PARTITIONS: u16 = 75;
 const HEADER_SIZE: u32 = size_of::<KafkaMessageHeader>() as u32 - 4;
 
+// Errors
+const UNKNOWN_TOPIC_OR_PARTITION: u16 = 3;
+
 fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
     match api_request_version {
         4 => {
+            let items = vec![
+                ApiVersionItem {
+                    api_key: API_VERSION_REQUEST,
+                    min_version: 0 as u16,
+                    max_version: 4 as u16,
+                    tag_buffer: 0,
+                },
+                ApiVersionItem {
+                    api_key: DESCRIBE_TOPIC_PARTITIONS,
+                    min_version: 0 as u16,
+                    max_version: 4 as u16,
+                    tag_buffer: 0,
+                },
+            ];
+
+            let item_count: u8 = (items.len().try_into().unwrap());
+            let item_count = item_count.add(1);
+
             let r = ApiVersionReplySuccess {
-                items: vec![
-                    ApiVersionItem {
-                        api_key: API_VERSION_REQUEST,
-                        min_version: 0 as u16,
-                        max_version: 4 as u16,
-                        tag_buffer: 0,
-                    },
-                    ApiVersionItem {
-                        api_key: DESCRIBE_TOPIC_PARTITIONS,
-                        min_version: 0 as u16,
-                        max_version: 4 as u16,
-                        tag_buffer: 0,
-                    },
-                ],
-                array_length: 3,
+                items: items,
+                array_length: item_count,
                 throttle_time: 0,
                 tag_buffer: 0,
             };
@@ -82,7 +85,9 @@ fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
     }
 }
 
-// fn describe_topics_partitions() -> Result<Vec<u8>, u8> {}
+fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result<Vec<u8>, u8> {
+    Ok(vec![])
+}
 
 async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
     stream.set_read_timeout(None).unwrap();
@@ -107,43 +112,42 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
         println!("We have {} bytes to read", correct_message_size);
 
+        let mut rdr = deku::noseek::NoSeek::new(&mut stream);
+
         println!("Decoding message header");
-        let km = match KafkaMessage::read_from_io(&mut stream) {
-            Ok(km) => km,
+        let km = match codecrafters_kafka::KafkaMessageHeaderV2::from_reader((&mut rdr, 0)) {
+            Ok((_, km)) => km,
             Err(e) => {
                 println!("Failed to read KafkaMessage: {:?}", e);
                 break;
             }
         };
 
-        // Quick math how much data there is - how much we read
-        let left = correct_message_size - size_of::<KafkaMessage>() as u32;
-
-        let mut body = Vec::<u8>::with_capacity(left as usize);
-        let rf = std::io::Read::by_ref(&mut stream);
-        if let Err(e) = rf.take(left.into()).read_to_end(&mut body) {
-            println!("Failed to read body: {:?}", e);
-            break;
-        }
-        println!("body is {:04x?}", body);
-
         println!("Got a KafkaMessage {:?}", km);
 
-        let message_bytes: Result<Vec<u8>, u8> = match km.request_api_key.get() {
-            API_VERSION_REQUEST => describe_api_versions(&km.request_api_version.get()),
-            // DESCRIBE_TOPIC_PARTITIONS => describe_topics_partitions(),
-            _ => Err(35),
+        let message_bytes = match km.api_key {
+            codecrafters_kafka::RequestType::ApiVersions => describe_api_versions(&km.api_version),
+            codecrafters_kafka::RequestType::DescribeTopicPartitions => {
+                let request =
+                    codecrafters_kafka::DescribeTopicPartitionsRequest::from_reader((&mut rdr, 0));
+
+                if let Ok((_, r)) = request {
+                    describe_topics_partitions(r)
+                } else {
+                    panic!()
+                }
+            }
         };
 
         let header = match &message_bytes {
             Ok(bytes) => KafkaMessageHeader {
                 message_size: U32::from(HEADER_SIZE + (bytes.len() as u32)),
-                correlation_id: km.correlation_id,
+                correlation_id: km.correlation_id.into(),
                 error_code: 0.into(),
             },
             Err(error_code) => KafkaMessageHeader {
                 message_size: HEADER_SIZE.into(),
-                correlation_id: km.correlation_id,
+                correlation_id: km.correlation_id.into(),
                 error_code: U16::from(*error_code as u16),
             },
         };
@@ -195,5 +199,38 @@ async fn main() {
                 println!("error: {}", e);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bytes::Buf;
+    use deku::DekuContainerRead;
+
+    use super::*;
+
+    #[test]
+    fn topic_request() {
+        let input =
+            hex!("00000020004b00000000000700096b61666b612d636c69000204666f6f0000000064ff00");
+        let mut rdr = input.reader();
+
+        let mut message_size = [0x0; 4];
+        rdr.read_exact(&mut message_size).unwrap();
+        println!("Message size is {}", u32::from_be_bytes(message_size));
+
+        let mut rdr_wrapper = deku::noseek::NoSeek::new(&mut rdr);
+
+        let header =
+            codecrafters_kafka::KafkaMessageHeaderV2::from_reader((&mut rdr_wrapper, 0)).unwrap();
+
+        println!("{:?}", header);
+
+        // Because we know its a DescribeTopic we'll cheat and read it as such
+        let request =
+            codecrafters_kafka::DescribeTopicPartitionsRequest::from_reader((&mut rdr_wrapper, 0))
+                .unwrap();
+
+        println!("{:?}", request)
     }
 }
