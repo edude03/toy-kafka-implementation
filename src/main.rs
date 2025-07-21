@@ -22,7 +22,7 @@ use zerocopy_derive::{AsBytes, FromBytes, FromZeros, Immutable, IntoBytes, Known
 struct KafkaMessage {
     request_api_key: U16,
     request_api_version: U16,
-    correlation_id: U32,
+    correlation_id: I32,
 }
 
 // #[derive(KnownLayout, IntoBytes, Immutable)]
@@ -45,7 +45,7 @@ struct KafkaMessage {
 #[repr(C)]
 struct KafkaMessageHeader {
     message_size: U32,
-    correlation_id: U32,
+    correlation_id: I32,
     error_code: U16,
 }
 
