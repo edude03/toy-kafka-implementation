@@ -98,9 +98,9 @@ impl Display for ClientId {
 
 // Apparently the header doesn't have error code like the "Normal" header :/
 #[derive(Debug, DekuWrite)]
-struct DescribeTopicPartitionsResponseHeader {
-    correlation_id: u32,
-    _tag_buffer: u8,
+pub struct DescribeTopicPartitionsResponseHeader {
+    pub correlation_id: u32,
+    pub _tag_buffer: u8,
 }
 
 // #[derive(Debug, DekuRead, DekuWrite)]

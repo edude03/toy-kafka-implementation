@@ -1,11 +1,12 @@
 #![allow(unused_imports)]
+use codecrafters_kafka::DescribeTopicPartitionsResponseHeader;
 use codecrafters_kafka::{
     ApiVersionItem, ApiVersionReplySuccess, CompactString, DescribeTopicPartitionsRequest,
     DescribeTopicPartitionsResponseBody, DescribeTopicPartitionsV0TopicArray,
     DescribeTopicPartitionsV0TopicArrayItem,
 };
-use deku::DekuContainerRead;
 use deku::DekuContainerWrite;
+use deku::{DekuContainerRead, DekuWriter};
 use hexlit::hex;
 use std::{
     fmt::write,
@@ -135,6 +136,8 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
         let correct_message_size = u32::from_be_bytes(message_size);
 
         println!("We have {} bytes to read", correct_message_size);
+        let writer_clone = stream.try_clone().unwrap();
+        let mut writer = BufWriter::new(writer_clone);
 
         let mut rdr = deku::noseek::NoSeek::new(&mut stream);
 
@@ -149,48 +152,49 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
         println!("Got a KafkaMessage {:?}", km);
 
-        let message_bytes = match km.api_key {
-            codecrafters_kafka::RequestType::ApiVersions => describe_api_versions(&km.api_version),
+        match km.api_key {
+            codecrafters_kafka::RequestType::ApiVersions => {
+                let header = match describe_api_versions(&km.api_version) {
+                    Ok(bytes) => {
+                        let h = KafkaMessageHeader {
+                            message_size: U32::from(HEADER_SIZE + (bytes.len() as u32)),
+                            correlation_id: km.correlation_id.into(),
+                            error_code: 0.into(),
+                        };
+
+                        h.write_to_io(&mut writer).unwrap();
+                        writer.write_all(&bytes).unwrap();
+                    }
+                    Err(error_code) => {
+                        let h = KafkaMessageHeader {
+                            message_size: HEADER_SIZE.into(),
+                            correlation_id: km.correlation_id.into(),
+                            error_code: U16::from(error_code as u16),
+                        };
+
+                        h.write_to_io(&mut writer).unwrap();
+                    }
+                };
+            }
             codecrafters_kafka::RequestType::DescribeTopicPartitions => {
                 let request =
                     codecrafters_kafka::DescribeTopicPartitionsRequest::from_reader((&mut rdr, 0));
 
                 if let Ok((_, r)) = request {
-                    describe_topics_partitions(r)
+                    let r = describe_topics_partitions(r).unwrap();
+
+                    let h = DescribeTopicPartitionsResponseHeader {
+                        correlation_id: km.correlation_id,
+                        _tag_buffer: 0,
+                    };
+
+                    writer.write_all(&h.to_bytes().unwrap()).unwrap();
+                    writer.write_all(&r).unwrap();
                 } else {
                     panic!()
                 }
             }
         };
-
-        let header = match &message_bytes {
-            Ok(bytes) => KafkaMessageHeader {
-                message_size: U32::from(HEADER_SIZE + (bytes.len() as u32)),
-                correlation_id: km.correlation_id.into(),
-                error_code: 0.into(),
-            },
-            Err(error_code) => KafkaMessageHeader {
-                message_size: HEADER_SIZE.into(),
-                correlation_id: km.correlation_id.into(),
-                error_code: U16::from(*error_code as u16),
-            },
-        };
-
-        println!("{:?}", header);
-
-        println!("Sending reply");
-        let mut writer = BufWriter::new(&stream);
-        if let Err(e) = writer.write_all(header.as_bytes()) {
-            println!("Failed to write header: {:?}", e);
-            break;
-        }
-
-        if let Ok(message_bytes) = message_bytes {
-            if let Err(e) = writer.write(&message_bytes) {
-                println!("Failed to write message bytes: {:?}", e);
-                break;
-            }
-        }
 
         println!("Flushing");
         if let Err(e) = writer.flush() {
