@@ -12,3 +12,4 @@ thiserror = "1.0.38"                                           # error handling
 zerocopy = { version = "0.8.26", features = ["alloc", "std"] }
 zerocopy-derive = "0.8.26"
 deku = "0.19.1"
+hexlit = "0.5.5"

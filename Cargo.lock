@@ -33,6 +33,7 @@ dependencies = [
  "anyhow",
  "bytes",
  "deku",
+ "hexlit",
  "thiserror",
  "zerocopy",
  "zerocopy-derive",
@@ -121,6 +122,12 @@ name = "hashbrown"
 version = "0.15.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5971ac85611da7067dbfcabef3c70ebb5606018acd9e2a3903a0da507521e0d5"
+
+[[package]]
+name = "hexlit"
+version = "0.5.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b6e75c860d4216ac53f9ac88b25c99eaedba075b3a7b2ed31f2adc51a74fffd"
 
 [[package]]
 name = "ident_case"

@@ -1,5 +1,6 @@
 #![allow(unused_imports)]
 use codecrafters_kafka::{ApiVersionItem, ApiVersionReplySuccess};
+use hexlit::hex;
 use std::{
     fmt::write,
     io::{BufWriter, Read, Write},
@@ -71,12 +72,17 @@ fn main() {
     for stream in listener.incoming() {
         match stream {
             Ok(mut stream) => {
+                stream.set_read_timeout(None).unwrap();
+                stream.set_nonblocking(false).unwrap();
+                println!("accepted new connection");
                 loop {
-                    println!("accepted new connection");
-
-                    let mut message_size = [0x0; 4];
-                    stream.read_exact(&mut message_size);
-                    let correct_message_size = u32::from_be_bytes(message_size);
+                    let mut message_size = [0xFF; 4];
+                    // let r = std::io::Read::by_ref(&mut stream);
+                    // r.take(4).read_to_end(&mut message_size).unwrap();
+                    stream.read_exact(&mut message_size).unwrap();
+                    println!("message size bytes are {:04x?}", message_size);
+                    let correct_message_size =
+                        u32::read_from_bytes(&message_size.as_slice()).unwrap();
 
                     println!("We have {} bytes to read", correct_message_size);
 
@@ -88,7 +94,9 @@ fn main() {
                     let left = correct_message_size - size_of::<KafkaMessage>() as u32;
 
                     let mut body = Vec::<u8>::with_capacity(left as usize);
-                    stream.read_exact(&mut body);
+                    let rf = std::io::Read::by_ref(&mut stream);
+                    rf.take(left.into()).read_to_end(&mut body).unwrap();
+                    println!("{:04x?}", body);
 
                     println!("Got a KafkaMessage {:?}", km);
 
