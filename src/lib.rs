@@ -96,6 +96,7 @@ impl Display for CompactString {
 
 // Apparently the header doesn't have error code like the "Normal" header :/
 #[derive(Debug, DekuWrite)]
+#[deku(endian = "big")]
 pub struct DescribeTopicPartitionsResponseHeader {
     pub correlation_id: u32,
     pub _tag_buffer: u8,
