@@ -1,12 +1,22 @@
 use deku::{DekuRead, DekuWrite};
 
 #[derive(Debug, DekuRead)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+#[deku(id_type = "u8")]
+pub enum RequestType {
+    #[deku(id = "18")]
+    ApiVersions,
+    #[deku(id = "75")]
+    DescribeTopicPartitions,
+}
+
+#[derive(Debug, DekuRead)]
 #[deku(endian = "big")]
-struct KafkaMessage {
-    message_size: u32,
-    request_api_key: u16,
-    request_api_version: u16,
-    correlation_id: u32,
+pub struct KafkaMessage {
+    pub message_size: u32,
+    pub request_api_key: RequestType,
+    pub request_api_version: u16,
+    pub correlation_id: u32,
 }
 
 #[derive(Debug, DekuWrite)]

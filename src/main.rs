@@ -48,18 +48,41 @@ struct Foo {
     body: [u8],
 }
 
-struct ApiVersionReplySuccessTrailer {
-    throttle_time: U32, // TODO, should be part of serializer
-    tag_buffer: u8,
+const API_VERSION_REQUEST: u16 = 18; // V4, todo fill out with the rest of consts
+const DESCRIBE_TOPIC_PARTITIONS: u16 = 75;
+const HEADER_SIZE: u32 = size_of::<KafkaMessageHeader>() as u32 - 4;
+
+fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
+    match api_request_version {
+        4 => {
+            let r = ApiVersionReplySuccess {
+                items: vec![
+                    ApiVersionItem {
+                        api_key: API_VERSION_REQUEST,
+                        min_version: 0 as u16,
+                        max_version: 4 as u16,
+                        tag_buffer: 0,
+                    },
+                    ApiVersionItem {
+                        api_key: DESCRIBE_TOPIC_PARTITIONS,
+                        min_version: 0 as u16,
+                        max_version: 4 as u16,
+                        tag_buffer: 0,
+                    },
+                ],
+                array_length: 2,
+                throttle_time: 0,
+                tag_buffer: 0,
+            };
+
+            let out: Vec<u8> = r.try_into().unwrap();
+            Ok(out)
+        }
+        _ => Err(35),
+    }
 }
 
-// enum VersionReply {
-//     Success { items: Vec<ApiVersionItem> },
-//     Error { error_code: u8 },
-// }
-
-const ApiVersionRequest: u16 = 18; // V4, todo fill out with the rest of consts
-const HEADER_SIZE: u32 = size_of::<KafkaMessageHeader>() as u32 - 4;
+// fn describe_topics_partitions() -> Result<Vec<u8>, u8> {}
 
 async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
     stream.set_read_timeout(None).unwrap();
@@ -107,23 +130,8 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
         println!("Got a KafkaMessage {:?}", km);
 
         let message_bytes: Result<Vec<u8>, u8> = match km.request_api_key.get() {
-            ApiVersionRequest if km.request_api_version == 4 => {
-                let r = ApiVersionReplySuccess {
-                    items: vec![ApiVersionItem {
-                        api_key: 18 as u16,
-                        min_version: 0 as u16,
-                        max_version: 4 as u16,
-                        tag_buffer: 0,
-                    }],
-                    array_length: 2,
-                    throttle_time: 0,
-                    tag_buffer: 0,
-                };
-
-                let out: Vec<u8> = r.try_into().unwrap();
-                Ok(out)
-            }
-            ApiVersionRequest => Err(35),
+            API_VERSION_REQUEST => describe_api_versions(&km.request_api_version.get()),
+            // DESCRIBE_TOPIC_PARTITIONS => describe_topics_partitions(),
             _ => Err(35),
         };
 
