@@ -199,7 +199,11 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
                         _tag_buffer: 0,
                     };
 
-                    writer.write_all(&h.to_bytes().unwrap()).unwrap();
+                    let h_bytes = &h.to_bytes().unwrap();
+
+                    println!("{:?}{:?}", h_bytes.as_slice(), r);
+
+                    writer.write_all(h_bytes).unwrap();
                     writer.write_all(&r).unwrap();
                 } else {
                     panic!()
