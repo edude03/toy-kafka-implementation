@@ -202,7 +202,8 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
                     let h_bytes = &h.to_bytes().unwrap();
 
                     println!("{:?}{:?}", h_bytes.as_slice(), r);
-
+                    let message_size = (h_bytes.len() + r.len()) as u32;
+                    writer.write_all(&message_size.to_be_bytes()).unwrap();
                     writer.write_all(h_bytes).unwrap();
                     writer.write_all(&r).unwrap();
                 } else {
