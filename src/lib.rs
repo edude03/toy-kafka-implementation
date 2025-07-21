@@ -48,8 +48,8 @@ pub struct ApiVersionReplySuccess {
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 pub struct TopicItem {
     length: u8,
-    #[deku(count = "length")]
-    name: Vec<u8>,
+    #[deku(count = "length")] // wrong, it's -1, it's a CS
+    pub name: Vec<u8>,
     // _tag_buffer: u8,
 }
 
@@ -58,15 +58,15 @@ pub struct TopicItem {
 pub struct TopicArray {
     length: u8,
     #[deku(count = "length - 1")]
-    topics: Vec<TopicItem>,
+    pub topics: Vec<CompactString>,
 }
 
 #[derive(Debug, DekuRead)]
 #[deku(endian = "big")]
 pub struct DescribeTopicPartitionsRequest {
-    topics: TopicArray,
-    response_partition_limit: u32,
-    cursor: u8,
+    pub topics: TopicArray,
+    pub response_partition_limit: u32,
+    pub cursor: u8,
     _tag_buffer: u8,
 }
 
@@ -116,7 +116,7 @@ pub struct DescribeTopicPartitionsV0TopicArray {
     pub topics: Vec<DescribeTopicPartitionsV0TopicArrayItem>,
 }
 
-#[derive(Debug, DekuRead, DekuWrite)]
+#[derive(Clone, Debug, DekuRead, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 // TODO: Parameterize for clientid which is u16
 pub struct CompactString {

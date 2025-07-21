@@ -92,19 +92,26 @@ fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
 }
 
 fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result<Vec<u8>, u8> {
+    let topics: Vec<DescribeTopicPartitionsV0TopicArrayItem> = r
+        .topics
+        .topics
+        .iter()
+        .map(|topic| DescribeTopicPartitionsV0TopicArrayItem {
+            error_code: UNKNOWN_TOPIC_OR_PARTITION,
+            topic_name: topic.clone(),
+            topic_id: [0x00; 16],
+            is_internal: false,
+            partitions: 1,
+            operations: u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
+            _tag_buffer: 0,
+        })
+        .collect();
+
     let body = DescribeTopicPartitionsResponseBody {
         throttle_time: 0,
         topics: DescribeTopicPartitionsV0TopicArray {
-            length: 2, // Hate this
-            topics: vec![DescribeTopicPartitionsV0TopicArrayItem {
-                error_code: UNKNOWN_TOPIC_OR_PARTITION,
-                topic_name: CompactString::new("Foo".into()),
-                topic_id: [0x00; 16],
-                is_internal: false,
-                partitions: 1,
-                operations: u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
-                _tag_buffer: 0,
-            }],
+            length: (topics.len() as u8) + 1, // Hate this
+            topics,
         },
         next_cursor: 255, // is null :/
         _tag_buffer: 0,
