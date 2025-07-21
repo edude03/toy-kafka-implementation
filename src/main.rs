@@ -70,7 +70,7 @@ fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
                         tag_buffer: 0,
                     },
                 ],
-                array_length: 2,
+                array_length: 3,
                 throttle_time: 0,
                 tag_buffer: 0,
             };
