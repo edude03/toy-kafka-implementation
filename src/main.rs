@@ -1,10 +1,10 @@
 #![allow(unused_imports)]
-use codecrafters_kafka::DescribeTopicPartitionsResponseHeader;
 use codecrafters_kafka::{
     ApiVersionItem, ApiVersionReplySuccess, CompactString, DescribeTopicPartitionsRequest,
     DescribeTopicPartitionsResponseBody, DescribeTopicPartitionsV0TopicArray,
     DescribeTopicPartitionsV0TopicArrayItem,
 };
+use codecrafters_kafka::{ApiVersionRequestBody, DescribeTopicPartitionsResponseHeader};
 use deku::DekuContainerWrite;
 use deku::{DekuContainerRead, DekuWriter};
 use hexlit::hex;
@@ -143,7 +143,16 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
         println!("Decoding message header");
         let km = match codecrafters_kafka::KafkaMessageHeaderV2::from_reader((&mut rdr, 0)) {
-            Ok((_, km)) => km,
+            Ok((left, km)) => {
+                println!("Left after reading header {:?}", left);
+
+                // let mut lol = vec![];
+                // rdr.read_to_end(&mut lol).unwrap();
+
+                // println!("{:?}", lol);
+
+                km
+            }
             Err(e) => {
                 println!("Failed to read KafkaMessage: {:?}", e);
                 break;
@@ -154,6 +163,8 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
         match km.api_key {
             codecrafters_kafka::RequestType::ApiVersions => {
+                // If we have a v4 request we need to read the body as well
+                let request_body = ApiVersionRequestBody::from_reader((&mut rdr, 0)).unwrap();
                 let header = match describe_api_versions(&km.api_version) {
                     Ok(bytes) => {
                         let h = KafkaMessageHeader {
@@ -209,6 +220,7 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
 #[tokio::main]
 async fn main() {
+    env_logger::init();
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     println!("Logs from your program will appear here!");
 

@@ -55,7 +55,6 @@ pub struct TopicItem {
 
 #[derive(Debug, DekuRead)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-
 pub struct TopicArray {
     length: u8,
     #[deku(count = "length - 1")]
@@ -82,15 +81,14 @@ pub struct KafkaMessageHeaderV2 {
 }
 
 #[derive(Debug, DekuRead)]
-#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-
-pub struct ClientId {
-    length: u16,
-    #[deku(count = "length")]
-    content: Vec<u8>, // Todo, impl display, I believe this is always a string
+#[deku(endian = "big")]
+pub struct ApiVersionRequestBody {
+    pub client_id: CompactString,
+    pub version: CompactString,
+    pub _tag_buffer: u8,
 }
 
-impl Display for ClientId {
+impl Display for CompactString {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         todo!()
     }
@@ -118,8 +116,19 @@ pub struct DescribeTopicPartitionsV0TopicArray {
 }
 
 #[derive(Debug, DekuRead, DekuWrite)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+// TODO: Parameterize for clientid which is u16
 pub struct CompactString {
     length: u8,
+    #[deku(count = "length - 1")]
+    contents: Vec<u8>, // utf8
+}
+
+#[derive(Debug, DekuRead, DekuWrite)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+// TODO: Parameterize for clientid which is u16
+pub struct ClientId {
+    length: u16,
     #[deku(count = "length")]
     contents: Vec<u8>, // utf8
 }
@@ -156,6 +165,7 @@ pub struct AuthorizedOperations {
 }
 
 #[derive(Debug, DekuWrite)]
+#[deku(endian = "big")]
 pub struct DescribeTopicPartitionsV0TopicArrayItem {
     pub error_code: u16,
     pub topic_name: CompactString,
