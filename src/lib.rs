@@ -1,4 +1,4 @@
-use std::fmt::Display;
+use std::{fmt::Display, ops::Add};
 
 use deku::{ctx::Order, DekuRead, DekuUpdate, DekuWrite};
 
@@ -188,12 +188,12 @@ pub struct DescribeTopicPartitionsResponseBody {
 
 impl CompactString {
     pub fn new(s: String) -> Self {
-        let mut cs = CompactString {
-            length: 0,
-            contents: s.into_bytes(),
-        };
-        cs.update().unwrap();
-        return cs;
+        let bytes = s.into_bytes();
+
+        CompactString {
+            length: (bytes.len() as u8).add(1),
+            contents: bytes,
+        }
     }
 }
 
