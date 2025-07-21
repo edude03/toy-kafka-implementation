@@ -213,6 +213,8 @@ mod tests {
     fn topic_request() {
         let input =
             hex!("00000020004b00000000000700096b61666b612d636c69000204666f6f0000000064ff00");
+
+        let input = hex!("00000031004b00000db4440d000c6b61666b612d746573746572000212756e6b6e6f776e2d746f7069632d71757a0000000001ff00");
         let mut rdr = input.reader();
 
         let mut message_size = [0x0; 4];

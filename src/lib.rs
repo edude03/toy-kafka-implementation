@@ -4,7 +4,7 @@ use deku::{DekuRead, DekuWrite};
 
 #[derive(Debug, DekuRead)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-#[deku(id_type = "u8")]
+#[deku(id_type = "u16")]
 pub enum RequestType {
     #[deku(id = "18")]
     ApiVersions,
