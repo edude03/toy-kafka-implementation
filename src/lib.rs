@@ -21,7 +21,7 @@ pub struct KafkaMessage {
     pub message_size: u32,
     pub request_api_key: RequestType,
     pub request_api_version: u16,
-    pub correlation_id: u32,
+    pub correlation_id: i32,
 }
 
 #[derive(Debug, DekuWrite)]
@@ -75,7 +75,7 @@ pub struct DescribeTopicPartitionsRequest {
 pub struct KafkaMessageHeaderV2 {
     pub api_key: RequestType,
     pub api_version: u16,
-    pub correlation_id: u32,
+    pub correlation_id: i32,
     pub client_id: ClientId,
     _tag_buffer: u8,
 }
@@ -98,7 +98,7 @@ impl Display for CompactString {
 #[derive(Debug, DekuWrite)]
 #[deku(endian = "big")]
 pub struct DescribeTopicPartitionsResponseHeader {
-    pub correlation_id: u32,
+    pub correlation_id: i32,
     pub _tag_buffer: u8,
 }
 
