@@ -81,8 +81,7 @@ fn main() {
                     // r.take(4).read_to_end(&mut message_size).unwrap();
                     stream.read_exact(&mut message_size).unwrap();
                     println!("message size bytes are {:04x?}", message_size);
-                    let correct_message_size =
-                        u32::read_from_bytes(&message_size.as_slice()).unwrap();
+                    let correct_message_size = u32::from_be_bytes(message_size);
 
                     println!("We have {} bytes to read", correct_message_size);
 
