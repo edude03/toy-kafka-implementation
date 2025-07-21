@@ -1,6 +1,9 @@
 use std::fmt::Display;
 
-use deku::{DekuRead, DekuWrite};
+use deku::{ctx::Order, DekuRead, DekuUpdate, DekuWrite};
+
+// Errors
+const UNKNOWN_TOPIC_OR_PARTITION: u16 = 3;
 
 #[derive(Debug, DekuRead)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
@@ -90,5 +93,179 @@ pub struct ClientId {
 impl Display for ClientId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         todo!()
+    }
+}
+
+// Apparently the header doesn't have error code like the "Normal" header :/
+#[derive(Debug, DekuWrite)]
+struct DescribeTopicPartitionsResponseHeader {
+    correlation_id: u32,
+    _tag_buffer: u8,
+}
+
+// #[derive(Debug, DekuRead, DekuWrite)]
+// struct CompactArray<T> {
+//     length: u8,
+//     #[deku(count = "length")]
+//     content: Vec<T>
+// }
+
+#[derive(Debug, DekuWrite)]
+pub struct DescribeTopicPartitionsV0TopicArray {
+    pub length: u8,
+    #[deku(count = "length")]
+    pub topics: Vec<DescribeTopicPartitionsV0TopicArrayItem>,
+}
+
+#[derive(Debug, DekuRead, DekuWrite)]
+pub struct CompactString {
+    length: u8,
+    #[deku(count = "length")]
+    contents: Vec<u8>, // utf8
+}
+
+// struct CompactArray {
+//     length: u8,
+//     contents: T
+// }
+
+#[derive(Debug, DekuWrite, DekuRead, PartialEq)]
+#[deku(endian = "big", bit_order = "msb")]
+pub struct AuthorizedOperations {
+    #[deku(bits = 3)]
+    _reserved: u8,
+    #[deku(bits = 1)]
+    pub read: u8,
+    #[deku(bits = 1)]
+    pub write: u8,
+    #[deku(bits = 1)]
+    pub create: u8,
+    #[deku(bits = 1)]
+    pub delete: u8,
+    #[deku(bits = 1)]
+    pub alter: u8,
+    #[deku(bits = 1)]
+    pub describe: u8,
+    #[deku(bits = 1)]
+    pub describe_configs: u8,
+    #[deku(bits = 1)]
+    pub alter_confgs: u8,
+    #[deku(bits = 21)]
+    // first 3 bits are? then 8 bits of content, is 11 of 32
+    padding: u32,
+}
+
+#[derive(Debug, DekuWrite)]
+pub struct DescribeTopicPartitionsV0TopicArrayItem {
+    pub error_code: u16,
+    pub topic_name: CompactString,
+    pub topic_id: [u8; 16], // 16 byte UUID
+    pub is_internal: bool,  // 1 byte
+    pub partitions: u8,     // Should be compact array
+    pub operations: u32,
+    pub _tag_buffer: u8,
+}
+
+// v0
+#[derive(Debug, DekuWrite)]
+pub struct DescribeTopicPartitionsResponseBody {
+    pub throttle_time: u32,
+    pub topics: DescribeTopicPartitionsV0TopicArray,
+    pub next_cursor: u8,
+    pub _tag_buffer: u8,
+}
+
+impl CompactString {
+    pub fn new(s: String) -> Self {
+        let mut cs = CompactString {
+            length: 0,
+            contents: s.into_bytes(),
+        };
+        cs.update().unwrap();
+        return cs;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use deku::prelude::*;
+    use hexlit::hex;
+
+    use crate::{
+        AuthorizedOperations, CompactString, DescribeTopicPartitionsResponseBody,
+        DescribeTopicPartitionsResponseHeader, DescribeTopicPartitionsV0TopicArray,
+        DescribeTopicPartitionsV0TopicArrayItem, TopicArray, UNKNOWN_TOPIC_OR_PARTITION,
+    };
+
+    #[test]
+    fn bitfield_test() {
+        let input = [0x00, 0x00, 0x0d, 0xf8];
+
+        println!("{:b}", u32::from_be_bytes(input));
+
+        let example = AuthorizedOperations {
+            _reserved: 0,
+            read: 1,
+            write: 1,
+            create: 1,
+            delete: 1,
+            alter: 1,
+            describe: 0,
+            describe_configs: 1,
+            alter_confgs: 1,
+            padding: 0,
+        };
+
+        let bits = example.to_bits().unwrap();
+        println!("{}", bits);
+
+        let (rest, mut val) = AuthorizedOperations::from_bytes((input.as_ref(), 0)).unwrap();
+
+        println!("{:?}", rest);
+        assert_eq!(example, val);
+    }
+
+    #[test]
+    fn describe_topics() {
+        let example = AuthorizedOperations {
+            _reserved: 0,
+            read: 1,
+            write: 1,
+            create: 1,
+            delete: 1,
+            alter: 1,
+            describe: 0,
+            describe_configs: 1,
+            alter_confgs: 1,
+            padding: 0,
+        };
+
+        let ops = u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]);
+
+        let body = DescribeTopicPartitionsResponseBody {
+            throttle_time: 0,
+            topics: DescribeTopicPartitionsV0TopicArray {
+                length: 2, // Hate this
+                topics: vec![DescribeTopicPartitionsV0TopicArrayItem {
+                    error_code: UNKNOWN_TOPIC_OR_PARTITION,
+                    topic_name: CompactString::new("Foo".into()),
+                    topic_id: [0x00; 16],
+                    is_internal: false,
+                    partitions: 1,
+                    operations: ops,
+                    _tag_buffer: 0,
+                }],
+            },
+            next_cursor: 255, // is null :/
+            _tag_buffer: 0,
+        };
+
+        let header = DescribeTopicPartitionsResponseHeader {
+            correlation_id: 0,
+            _tag_buffer: 0,
+        };
+
+        println!("{:02x?}", header.to_bytes());
+        println!("{:02x?}", body.to_bytes());
     }
 }

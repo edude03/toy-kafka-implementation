@@ -1,6 +1,11 @@
 #![allow(unused_imports)]
-use codecrafters_kafka::{ApiVersionItem, ApiVersionReplySuccess, DescribeTopicPartitionsRequest};
+use codecrafters_kafka::{
+    ApiVersionItem, ApiVersionReplySuccess, CompactString, DescribeTopicPartitionsRequest,
+    DescribeTopicPartitionsResponseBody, DescribeTopicPartitionsV0TopicArray,
+    DescribeTopicPartitionsV0TopicArrayItem,
+};
 use deku::DekuContainerRead;
+use deku::DekuContainerWrite;
 use hexlit::hex;
 use std::{
     fmt::write,
@@ -86,7 +91,26 @@ fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
 }
 
 fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result<Vec<u8>, u8> {
-    Ok(vec![])
+    let body = DescribeTopicPartitionsResponseBody {
+        throttle_time: 0,
+        topics: DescribeTopicPartitionsV0TopicArray {
+            length: 2, // Hate this
+            topics: vec![DescribeTopicPartitionsV0TopicArrayItem {
+                error_code: UNKNOWN_TOPIC_OR_PARTITION,
+                topic_name: CompactString::new("Foo".into()),
+                topic_id: [0x00; 16],
+                is_internal: false,
+                partitions: 1,
+                operations: u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
+                _tag_buffer: 0,
+            }],
+        },
+        next_cursor: 255, // is null :/
+        _tag_buffer: 0,
+    };
+
+    body.to_bytes()
+        .map_err(|_| UNKNOWN_TOPIC_OR_PARTITION as u8)
 }
 
 async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
