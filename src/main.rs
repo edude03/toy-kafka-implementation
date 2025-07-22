@@ -129,8 +129,11 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
     loop {
         let mut message_size = [0xFF; 4];
         // Try to read the message size. If the stream is closed, read_exact will return an error.
+        println!("Waiting for bytes");
         match stream.read_exact(&mut message_size).await {
-            Ok(_) => {}
+            Ok(_) => {
+                println!("Gottem")
+            }
             Err(ref e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
                 println!("Connection closed by peer");
                 break;
