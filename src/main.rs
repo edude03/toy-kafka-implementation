@@ -246,19 +246,21 @@ async fn main() {
     //
     let listener = TcpListener::bind("127.0.0.1:9092").await.unwrap();
 
-    for (stream, socket) in listener.accept().await {
-        println!("Got connection from {}", socket);
-        handle_stream(stream).await.expect("Who knows?");
-        // match stream {
-        //     Ok(mut stream) => {
-        //         let out = tokio::spawn(async move {
-        //             handle_stream(stream).await.expect("Who knows?");
-        //         });
-        //     }
-        //     Err(e) => {
-        //         println!("error: {}", e);
-        //     }
-        // }
+    loop {
+        for (stream, socket) in listener.accept().await {
+            println!("Got connection from {}", socket);
+            handle_stream(stream).await.expect("Who knows?");
+            // match stream {
+            //     Ok(mut stream) => {
+            //         let out = tokio::spawn(async move {
+            //             handle_stream(stream).await.expect("Who knows?");
+            //         });
+            //     }
+            //     Err(e) => {
+            //         println!("error: {}", e);
+            //     }
+            // }
+        }
     }
 }
 
