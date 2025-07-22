@@ -147,7 +147,7 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
         let correct_message_size = u32::from_be_bytes(message_size);
 
         println!("We have {} bytes to read", correct_message_size);
-        let (mut read_half, mut write_half) = stream.split();
+        let (read_half, mut write_half) = stream.split();
 
         let mut writer = BufWriter::new(&mut write_half);
 
@@ -168,8 +168,8 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
         match km.api_key {
             codecrafters_kafka::RequestType::ApiVersions => {
                 // If we have a v4 request we need to read the body as well
-                let request_body = ApiVersionRequestBody::from_bytes((&buf, read)).expect("dunno");
-                let header = match describe_api_versions(&km.api_version) {
+                let _request_body = ApiVersionRequestBody::from_bytes((&buf, read)).expect("dunno");
+                let _header = match describe_api_versions(&km.api_version) {
                     Ok(bytes) => {
                         let h = KafkaMessageHeader {
                             message_size: U32::from(HEADER_SIZE + (bytes.len() as u32)),
@@ -251,23 +251,12 @@ async fn main() {
     let listener = TcpListener::bind("127.0.0.1:9092").await.unwrap();
 
     loop {
-        for (stream, socket) in listener.accept().await {
+        while let Ok((stream, socket)) = listener.accept().await {
             println!("Got connection from {}", socket);
 
             tokio::spawn(async move {
                 handle_stream(stream).await.unwrap();
             });
-
-            // match stream {
-            //     Ok(mut stream) => {
-            //         let out = tokio::spawn(async move {
-            //             handle_stream(stream).await.expect("Who knows?");
-            //         });
-            //     }
-            //     Err(e) => {
-            //         println!("error: {}", e);
-            //     }
-            // }
         }
     }
 }
@@ -281,8 +270,8 @@ mod tests {
 
     #[test]
     fn topic_request() {
-        let input =
-            hex!("00000020004b00000000000700096b61666b612d636c69000204666f6f0000000064ff00");
+        // let input =
+        //     hex!("00000020004b00000000000700096b61666b612d636c69000204666f6f0000000064ff00");
 
         let input = hex!("00000031004b00000db4440d000c6b61666b612d746573746572000212756e6b6e6f776e2d746f7069632d71757a0000000001ff00");
         let mut rdr = input.reader();

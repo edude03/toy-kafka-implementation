@@ -1,9 +1,8 @@
-use std::{fmt::Display, ops::Add};
+use std::ops::Add;
 
-use deku::{ctx::Order, DekuRead, DekuUpdate, DekuWrite};
+use deku::{DekuRead, DekuWrite};
 
-// Errors
-const UNKNOWN_TOPIC_OR_PARTITION: u16 = 3;
+pub const UNKNOWN_TOPIC_OR_PARTITION: u16 = 3;
 
 #[derive(Debug, DekuRead)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
@@ -47,7 +46,7 @@ pub struct ApiVersionReplySuccess {
 #[derive(Debug, DekuRead)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 pub struct TopicItem {
-    length: u8,
+    pub length: u8,
     #[deku(count = "length")] // wrong, it's -1, it's a CS
     pub name: Vec<u8>,
     // _tag_buffer: u8,
@@ -56,7 +55,7 @@ pub struct TopicItem {
 #[derive(Debug, DekuRead)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 pub struct TopicArray {
-    length: u8,
+    pub length: u8,
     #[deku(count = "length - 1")]
     pub topics: Vec<CompactString>,
 }
@@ -86,12 +85,6 @@ pub struct ApiVersionRequestBody {
     pub client_id: CompactString,
     pub version: CompactString,
     pub _tag_buffer: u8,
-}
-
-impl Display for CompactString {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        todo!()
-    }
 }
 
 // Apparently the header doesn't have error code like the "Normal" header :/
@@ -200,13 +193,8 @@ impl CompactString {
 #[cfg(test)]
 mod tests {
     use deku::prelude::*;
-    use hexlit::hex;
 
-    use crate::{
-        AuthorizedOperations, CompactString, DescribeTopicPartitionsResponseBody,
-        DescribeTopicPartitionsResponseHeader, DescribeTopicPartitionsV0TopicArray,
-        DescribeTopicPartitionsV0TopicArrayItem, TopicArray, UNKNOWN_TOPIC_OR_PARTITION,
-    };
+    use super::*;
 
     #[test]
     fn bitfield_test() {
@@ -230,7 +218,7 @@ mod tests {
         let bits = example.to_bits().unwrap();
         println!("{}", bits);
 
-        let (rest, mut val) = AuthorizedOperations::from_bytes((input.as_ref(), 0)).unwrap();
+        let (rest, val) = AuthorizedOperations::from_bytes((input.as_ref(), 0)).unwrap();
 
         println!("{:?}", rest);
         assert_eq!(example, val);
@@ -238,7 +226,7 @@ mod tests {
 
     #[test]
     fn describe_topics() {
-        let example = AuthorizedOperations {
+        let _example = AuthorizedOperations {
             _reserved: 0,
             read: 1,
             write: 1,
