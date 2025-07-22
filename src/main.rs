@@ -8,12 +8,15 @@ use codecrafters_kafka::{ApiVersionRequestBody, DescribeTopicPartitionsResponseH
 use deku::DekuContainerWrite;
 use deku::{DekuContainerRead, DekuWriter};
 use hexlit::hex;
+use std::fs::read;
 use std::{
     fmt::write,
-    io::{BufWriter, Read, Write},
-    net::{TcpListener, TcpStream},
+    io::{Read, Write},
     ops::Add,
 };
+use tokio::io::{AsyncBufRead, BufReader, BufWriter};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
 use zerocopy::big_endian::*;
 use zerocopy::{FromBytes, IntoBytes};
 use zerocopy_derive::{AsBytes, FromBytes, FromZeros, Immutable, IntoBytes, KnownLayout};
@@ -74,7 +77,7 @@ fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
                 },
             ];
 
-            let item_count: u8 = (items.len().try_into().unwrap());
+            let item_count: u8 = items.len().try_into().unwrap();
             let item_count = item_count.add(1);
 
             let r = ApiVersionReplySuccess {
@@ -122,13 +125,11 @@ fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result<Vec<u
 }
 
 async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
-    stream.set_read_timeout(None).unwrap();
-    stream.set_nonblocking(false).unwrap();
     println!("accepted new connection");
     loop {
         let mut message_size = [0xFF; 4];
         // Try to read the message size. If the stream is closed, read_exact will return an error.
-        match stream.read_exact(&mut message_size) {
+        match stream.read_exact(&mut message_size).await {
             Ok(_) => {}
             Err(ref e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
                 println!("Connection closed by peer");
@@ -143,35 +144,27 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
         let correct_message_size = u32::from_be_bytes(message_size);
 
         println!("We have {} bytes to read", correct_message_size);
-        let writer_clone = stream.try_clone().unwrap();
-        let mut writer = BufWriter::new(writer_clone);
+        let (mut read_half, mut write_half) = stream.split();
 
-        let mut rdr = deku::noseek::NoSeek::new(&mut stream);
+        let mut writer = BufWriter::new(&mut write_half);
+
+        let mut buf = vec![];
+
+        read_half
+            .read_to_end(&mut buf)
+            .await
+            .expect("Failed to read");
 
         println!("Decoding message header");
-        let km = match codecrafters_kafka::KafkaMessageHeaderV2::from_reader((&mut rdr, 0)) {
-            Ok((left, km)) => {
-                println!("Left after reading header {:?}", left);
-
-                // let mut lol = vec![];
-                // rdr.read_to_end(&mut lol).unwrap();
-
-                // println!("{:?}", lol);
-
-                km
-            }
-            Err(e) => {
-                println!("Failed to read KafkaMessage: {:?}", e);
-                break;
-            }
-        };
+        let ((buf, read), km) =
+            codecrafters_kafka::KafkaMessageHeaderV2::from_bytes((&buf, 0)).unwrap();
 
         println!("Got a KafkaMessage {:?}", km);
 
         match km.api_key {
             codecrafters_kafka::RequestType::ApiVersions => {
                 // If we have a v4 request we need to read the body as well
-                let request_body = ApiVersionRequestBody::from_reader((&mut rdr, 0)).unwrap();
+                let request_body = ApiVersionRequestBody::from_bytes((&buf, read)).expect("dunno");
                 let header = match describe_api_versions(&km.api_version) {
                     Ok(bytes) => {
                         let h = KafkaMessageHeader {
@@ -180,8 +173,15 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
                             error_code: 0.into(),
                         };
 
-                        h.write_to_io(&mut writer).unwrap();
-                        writer.write_all(&bytes).unwrap();
+                        writer
+                            .write_all(h.as_bytes())
+                            .await
+                            .expect("Failed to write body");
+
+                        writer
+                            .write_all(&bytes)
+                            .await
+                            .expect("Failed to write body");
                     }
                     Err(error_code) => {
                         let h = KafkaMessageHeader {
@@ -190,13 +190,16 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
                             error_code: U16::from(error_code as u16),
                         };
 
-                        h.write_to_io(&mut writer).unwrap();
+                        writer
+                            .write_all(h.as_bytes())
+                            .await
+                            .expect("Failed to write header");
                     }
                 };
             }
             codecrafters_kafka::RequestType::DescribeTopicPartitions => {
                 let request =
-                    codecrafters_kafka::DescribeTopicPartitionsRequest::from_reader((&mut rdr, 0));
+                    codecrafters_kafka::DescribeTopicPartitionsRequest::from_bytes((&buf, read));
 
                 if let Ok((_, r)) = request {
                     let r = describe_topics_partitions(r).unwrap();
@@ -210,9 +213,12 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
                     println!("{:?}{:?}", h_bytes.as_slice(), r);
                     let message_size = (h_bytes.len() + r.len()) as u32;
-                    writer.write_all(&message_size.to_be_bytes()).unwrap();
-                    writer.write_all(h_bytes).unwrap();
-                    writer.write_all(&r).unwrap();
+                    writer
+                        .write_all(&message_size.to_be_bytes())
+                        .await
+                        .expect("Failed");
+                    writer.write_all(h_bytes).await.expect("Failed");
+                    writer.write_all(&r).await.expect("Failed");
                 } else {
                     panic!()
                 }
@@ -220,7 +226,7 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
         };
 
         println!("Flushing");
-        if let Err(e) = writer.flush() {
+        if let Err(e) = writer.flush().await {
             println!("Failed to flush: {:?}", e);
             break;
         }
@@ -238,19 +244,21 @@ async fn main() {
 
     // Uncomment this block to pass the first stage
     //
-    let listener = TcpListener::bind("127.0.0.1:9092").unwrap();
+    let listener = TcpListener::bind("127.0.0.1:9092").await.unwrap();
 
-    for stream in listener.incoming() {
-        match stream {
-            Ok(mut stream) => {
-                let out = tokio::spawn(async move {
-                    handle_stream(stream).await.expect("Who knows?");
-                });
-            }
-            Err(e) => {
-                println!("error: {}", e);
-            }
-        }
+    for (stream, socket) in listener.accept().await {
+        println!("Got connection from {}", socket);
+        handle_stream(stream).await.expect("Who knows?");
+        // match stream {
+        //     Ok(mut stream) => {
+        //         let out = tokio::spawn(async move {
+        //             handle_stream(stream).await.expect("Who knows?");
+        //         });
+        //     }
+        //     Err(e) => {
+        //         println!("error: {}", e);
+        //     }
+        // }
     }
 }
 
