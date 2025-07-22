@@ -151,9 +151,10 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
         let mut buf = vec![];
 
         read_half
+            .take(correct_message_size as u64)
             .read_to_end(&mut buf)
             .await
-            .expect("Failed to read");
+            .unwrap();
 
         println!("Decoding message header");
         let ((buf, read), km) =
