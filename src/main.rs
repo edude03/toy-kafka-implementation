@@ -253,7 +253,11 @@ async fn main() {
     loop {
         for (stream, socket) in listener.accept().await {
             println!("Got connection from {}", socket);
-            handle_stream(stream).await.expect("Who knows?");
+
+            tokio::spawn(async move {
+                handle_stream(stream).await.unwrap();
+            });
+
             // match stream {
             //     Ok(mut stream) => {
             //         let out = tokio::spawn(async move {
