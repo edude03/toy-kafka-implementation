@@ -1,0 +1,53 @@
+use deku::{ctx::Endian, no_std_io, prelude::DekuReader, reader::Reader, DekuError};
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub struct VarInt(pub i64);
+
+fn zigzag_decode(n: u64) -> i64 {
+    ((n >> 1) as i64) ^ (-((n & 1) as i64))
+}
+
+impl<'a> DekuReader<'a, Endian> for VarInt {
+    fn from_reader_with_ctx<R: no_std_io::Read + no_std_io::Seek>(reader: &mut Reader<R>, ctx: Endian) -> Result<Self, DekuError> where Self: Sized {
+        let mut value: u64 = 0;
+        let mut shift = 0;
+        loop {
+            let mut byte = [0u8; 1];
+            reader.read_bytes(1, &mut byte, deku::ctx::Order::Lsb0)?;
+            value |= (byte[0] as u64) << shift;
+            shift += 7;
+            if shift >= 64 {
+                return Err(DekuError::Parse(std::borrow::Cow::Borrowed(
+                    "VarInt too large",
+                )));
+            }
+            if byte[0] & 0x80 == 0 {
+                break;
+            }
+        }
+        Ok(VarInt(zigzag_decode(value)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use deku::DekuContainerRead;
+
+    use super::*;
+
+    #[derive(Debug, PartialEq, Eq, Clone, Copy, deku::DekuRead)]
+    #[deku(endian = "big")]
+    struct TestStruct {
+        version: u8,
+        length: VarInt,
+        data: u32,
+    }
+
+    #[test]
+    fn test_varint_decode() {
+        env_logger::init();
+        let data = [0x01, 0x90, 0x01, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10];
+        let ((remaining, _), decoded) = TestStruct::from_bytes((&data, 0)).unwrap();
+        assert_eq!(remaining, &[]);
+        
+    }
+}

@@ -1,25 +1,19 @@
-#![allow(unused_imports)]
 use codecrafters_kafka::{
-    ApiVersionItem, ApiVersionReplySuccess, CompactString, DescribeTopicPartitionsRequest,
+    ApiVersionItem, ApiVersionReplySuccess, DescribeTopicPartitionsRequest,
     DescribeTopicPartitionsResponseBody, DescribeTopicPartitionsV0TopicArray,
-    DescribeTopicPartitionsV0TopicArrayItem,
+    DescribeTopicPartitionsV0TopicArrayItem, UNKNOWN_TOPIC_OR_PARTITION,
 };
 use codecrafters_kafka::{ApiVersionRequestBody, DescribeTopicPartitionsResponseHeader};
-use deku::DekuContainerWrite;
-use deku::{DekuContainerRead, DekuWriter};
-use hexlit::hex;
-use std::fs::read;
-use std::{
-    fmt::write,
-    io::{Read, Write},
-    ops::Add,
-};
-use tokio::io::{AsyncBufRead, BufReader, BufWriter};
+use deku::{DekuContainerRead, DekuContainerWrite};
+use std::ops::Add;
+use tokio::io::BufWriter;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+
+// TODO: Refactor to use Deku consistently
 use zerocopy::big_endian::*;
-use zerocopy::{FromBytes, IntoBytes};
-use zerocopy_derive::{AsBytes, FromBytes, FromZeros, Immutable, IntoBytes, KnownLayout};
+use zerocopy::IntoBytes;
+use zerocopy_derive::{FromBytes, Immutable, IntoBytes, KnownLayout};
 #[derive(Debug, FromBytes, KnownLayout, Immutable)]
 #[repr(C)]
 struct KafkaMessage {
@@ -27,22 +21,6 @@ struct KafkaMessage {
     request_api_version: U16,
     correlation_id: I32,
 }
-
-// #[derive(KnownLayout, IntoBytes, Immutable)]
-// #[repr(C, packed)]
-// struct ApiVersionItem {
-//     api_key: U16,
-//     min_version: U16,
-//     max_version: U16,
-//     tag_buffer: u8,
-// }
-
-// #[derive(IntoBytes)]
-// #[repr(C, packed)]
-// struct ApiVersionReply {
-//     array_length: u8, // TODO, derive this as part of some serialize method
-//     items: [ApiVersionItem],
-// }
 
 #[derive(Debug, FromBytes, KnownLayout, Immutable, IntoBytes)]
 #[repr(C)]
@@ -55,9 +33,6 @@ struct KafkaMessageHeader {
 const API_VERSION_REQUEST: u16 = 18; // V4, todo fill out with the rest of consts
 const DESCRIBE_TOPIC_PARTITIONS: u16 = 75;
 const HEADER_SIZE: u32 = size_of::<KafkaMessageHeader>() as u32 - 4;
-
-// Errors
-const UNKNOWN_TOPIC_OR_PARTITION: u16 = 3;
 
 fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
     match api_request_version {
@@ -128,7 +103,6 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
     println!("accepted new connection");
     loop {
         let mut message_size = [0xFF; 4];
-        // Try to read the message size. If the stream is closed, read_exact will return an error.
         println!("Waiting for bytes");
         match stream.read_exact(&mut message_size).await {
             Ok(_) => {
@@ -243,11 +217,6 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 #[tokio::main]
 async fn main() {
     env_logger::init();
-    // You can use print statements as follows for debugging, they'll be visible when running tests.
-    println!("Logs from your program will appear here!");
-
-    // Uncomment this block to pass the first stage
-    //
     let listener = TcpListener::bind("127.0.0.1:9092").await.unwrap();
 
     loop {
@@ -263,10 +232,11 @@ async fn main() {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Read;
+
     use bytes::Buf;
     use deku::DekuContainerRead;
-
-    use super::*;
+    use hexlit::hex;
 
     #[test]
     fn topic_request() {

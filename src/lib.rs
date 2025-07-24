@@ -1,6 +1,7 @@
-use std::ops::Add;
+pub mod varint;
+use deku::prelude::*;
 
-use deku::{DekuRead, DekuWrite};
+pub mod cluster_metadata;
 
 pub const UNKNOWN_TOPIC_OR_PARTITION: u16 = 3;
 
@@ -111,7 +112,6 @@ pub struct DescribeTopicPartitionsV0TopicArray {
 
 #[derive(Clone, Debug, DekuRead, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-// TODO: Parameterize for clientid which is u16
 pub struct CompactString {
     length: u8,
     #[deku(count = "length - 1")]
@@ -182,9 +182,10 @@ pub struct DescribeTopicPartitionsResponseBody {
 impl CompactString {
     pub fn new(s: String) -> Self {
         let bytes = s.into_bytes();
-
+        let len = bytes.len() + 1;
+        let length = len as u8;
         CompactString {
-            length: (bytes.len() as u8).add(1),
+            length,
             contents: bytes,
         }
     }
