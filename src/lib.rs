@@ -114,7 +114,7 @@ pub struct CompactString {
     contents: Vec<u8>, // utf8
 }
 
-#[derive(Debug, DekuRead, DekuWrite)]
+#[derive(DekuRead, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 // TODO: Parameterize for clientid which is u16
 // Its actually an (unsigned? non=nullable?) VarInt
@@ -122,6 +122,16 @@ pub struct ClientId {
     length: u16,
     #[deku(count = "length")]
     contents: Vec<u8>, // utf8
+}
+
+impl std::fmt::Debug for ClientId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ClientId")
+            .field("length", &self.length)
+            .field("contents", &self.contents)
+            .field("as string", &String::from_utf8_lossy(&self.contents))
+            .finish()
+    }
 }
 
 #[derive(Debug, DekuWrite, DekuRead, PartialEq)]

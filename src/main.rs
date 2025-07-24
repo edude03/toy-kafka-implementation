@@ -150,7 +150,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
                 topic_id: topic_id.to_owned(),
                 is_internal: false, // need to get this from topic record
                 partitions: vec![part].into(),
-                operations: u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
+                operations: 0, // u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
                 _tag_buffer: 1,
             }
         } else {
@@ -160,7 +160,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
                 topic_id: [0x00; 16],
                 is_internal: false,
                 partitions: vec![].into(),
-                operations: u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
+                operations: 0, // u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
                 _tag_buffer: 1,
             }
         };
