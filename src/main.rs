@@ -1,7 +1,8 @@
+use codecrafters_kafka::cluster_metadata::{dumb_find_topic_by_name, RecordValue};
 use codecrafters_kafka::{
     ApiVersionItem, ApiVersionReplySuccess, DescribeTopicPartitionsRequest,
     DescribeTopicPartitionsResponseBody, DescribeTopicPartitionsV0TopicArray,
-    DescribeTopicPartitionsV0TopicArrayItem, UNKNOWN_TOPIC_OR_PARTITION,
+    DescribeTopicPartitionsV0TopicArrayItem, PartitionResponse, UNKNOWN_TOPIC_OR_PARTITION,
 };
 use codecrafters_kafka::{ApiVersionRequestBody, DescribeTopicPartitionsResponseHeader};
 use deku::{DekuContainerRead, DekuContainerWrite};
@@ -69,27 +70,104 @@ fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
     }
 }
 
-fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result<Vec<u8>, u8> {
-    let topics: Vec<DescribeTopicPartitionsV0TopicArrayItem> = r
-        .topics
-        .topics
-        .iter()
-        .map(|topic| DescribeTopicPartitionsV0TopicArrayItem {
-            error_code: UNKNOWN_TOPIC_OR_PARTITION,
-            topic_name: topic.clone(),
-            topic_id: [0x00; 16],
-            is_internal: false,
-            partitions: 1,
-            operations: u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
-            _tag_buffer: 0,
-        })
-        .collect();
+async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result<Vec<u8>, u8> {
+    // DescribeTopicPartitionsV0TopicArrayItem {
+    //         error_code: UNKNOWN_TOPIC_OR_PARTITION,
+    //         topic_name: topic.clone(),
+    //         topic_id: [0x00; 16],
+    //         is_internal: false,
+    //         partitions: 1,
+    //         operations: u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
+    //         _tag_buffer: 0,
+    //     }
+
+    // for each topic_id in the input, map it to a response, error response if it can't be found, otherwise into<Response> otherwise
+    let cs = r.topics.topics;
+
+    // TODO: Revert this to a stream once I get the refs right
+    let mut topics: Vec<DescribeTopicPartitionsV0TopicArrayItem> = vec![];
+
+    for t in cs {
+        let recordbatches = dumb_find_topic_by_name(&t).await.unwrap();
+        let record = recordbatches.iter().find_map(|r| {
+            r.records.iter().find_map(|r| {
+                if matches!(r.value, RecordValue::PartitionRecord { .. }) {
+                    Some(&r.value)
+                } else {
+                    None
+                }
+            })
+        });
+
+        let lol = match record {
+            Some(RecordValue::PartitionRecord {
+                version,
+                partition_id,
+                topic_id,
+                replica_length,
+                replicas,
+                in_sync_replica_length,
+                in_sync_replicas,
+                removing_replica_length,
+                removing_replicas,
+                adding_replica_length,
+                adding_replicas,
+                leader_id,
+                leader_epoch,
+                partition_epoch,
+                directories_length,
+                directories,
+                tagged_field_count,
+            }) => {
+                // I don't know how the result should look so we'll just make it up
+                Some((
+                    topic_id,
+                    PartitionResponse {
+                        error_code: 0,
+                        partition_index: 1,
+                        leader_id: *leader_id,
+                        leader_epoch: *leader_epoch,
+                        replica_nodes: vec![],
+                        is_r_nodes: vec![],
+                        eligible_leader_replicas: vec![],
+                        last_known_elr: vec![],
+                        offline_replicas: vec![],
+                    },
+                ))
+            }
+            Some(_) | None => None,
+        };
+
+        let out = if let Some((topic_id, part)) = lol {
+            DescribeTopicPartitionsV0TopicArrayItem {
+                error_code: 0,
+                topic_name: t,
+                topic_id: topic_id.to_owned(),
+                is_internal: false, // need to get this from topic record
+                partitions: vec![part].into(),
+                operations: u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
+                _tag_buffer: 0,
+            }
+        } else {
+            DescribeTopicPartitionsV0TopicArrayItem {
+                error_code: UNKNOWN_TOPIC_OR_PARTITION,
+                topic_name: t,
+                topic_id: [0x00; 16],
+                is_internal: false,
+                partitions: vec![].into(),
+                operations: u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
+                _tag_buffer: 0,
+            }
+        };
+
+        topics.push(out);
+    }
 
     let body = DescribeTopicPartitionsResponseBody {
         throttle_time: 0,
         topics: DescribeTopicPartitionsV0TopicArray {
             length: (topics.len() as u8) + 1, // Hate this
-            topics,
+            topics: topics,
         },
         next_cursor: 255, // is null :/
         _tag_buffer: 0,
@@ -180,7 +258,7 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
                     codecrafters_kafka::DescribeTopicPartitionsRequest::from_bytes((&buf, read));
 
                 if let Ok((_, r)) = request {
-                    let r = describe_topics_partitions(r).unwrap();
+                    let r = describe_topics_partitions(r).await.unwrap();
 
                     let h = DescribeTopicPartitionsResponseHeader {
                         correlation_id: km.correlation_id,

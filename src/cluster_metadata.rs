@@ -1,9 +1,16 @@
-use crate::varint::VarInt;
-use deku::prelude::*;
+use std::io::BufReader;
 
-use deku::DekuRead;
+//use crate::kafka_types::uuid::UUID;
+use crate::varint::VarInt;
+use futures::stream::{self, StreamExt};
+
+use deku::{DekuContainerRead, DekuRead};
+use tokio::{fs::File, io::AsyncReadExt};
 
 use crate::CompactString;
+
+const CLUSTER_METADATA_PATH: &'static str =
+    "/tmp/kraft-combined-logs/__cluster_metadata-0/00000000000000000000.log";
 
 #[derive(Debug, DekuRead)]
 #[deku(endian = "big")]
@@ -22,7 +29,7 @@ pub struct RecordBatch {
     base_sequence: u32,
     records_length: u32, // Normal length
     #[deku(count = "records_length")]
-    records: Vec<Record>,
+    pub records: Vec<Record>,
 }
 #[derive(Debug, DekuRead)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
@@ -43,7 +50,7 @@ pub struct Record {
     t: u8, //type
     // End hack
     #[deku(ctx = "*t")]
-    value: RecordValue,
+    pub value: RecordValue,
 
     headers_array_count: u8,
 }
@@ -67,23 +74,23 @@ pub enum RecordValue {
     #[deku(id = "0x03")]
     PartitionRecord {
         version: u8,
-        partition_id: u32,
+        partition_id: i32,
         topic_id: [u8; 16],
         replica_length: u8,
         #[deku(count = "replica_length.saturating_sub(1)")]
-        replicas: Vec<u32>,
+        replicas: Vec<i32>,
         in_sync_replica_length: u8,
         #[deku(count = "in_sync_replica_length.saturating_sub(1)")]
-        in_sync_replicas: Vec<u32>,
+        in_sync_replicas: Vec<i32>,
         removing_replica_length: u8,
         #[deku(count = "removing_replica_length.saturating_sub(1)")]
-        removing_replicas: Vec<u32>,
+        removing_replicas: Vec<i32>,
         adding_replica_length: u8,
         #[deku(count = "adding_replica_length.saturating_sub(1)")]
-        adding_replicas: Vec<u32>,
-        leader_id: u32,
-        leader_epoch: u32,
-        partition_epoch: u32,
+        adding_replicas: Vec<i32>,
+        leader_id: i32,
+        leader_epoch: i32,
+        partition_epoch: i32,
         directories_length: u8,
         #[deku(count = "directories_length.saturating_sub(1)")]
         directories: Vec<[u8; 16]>,
@@ -91,7 +98,53 @@ pub enum RecordValue {
     },
 }
 
+// Called dumb because I haven't even started writing it and I know it's not designed properly
+pub async fn dumb_find_topic_by_name(
+    target_topic_name: &CompactString,
+) -> Result<Vec<RecordBatch>, ()> {
+    // Load up the cluster metadata
+    // TODO: Make the path settable
+    let mut metadata = File::open(CLUSTER_METADATA_PATH).await.unwrap();
 
+    // Zerocopy is out the window anyway it seems :'(
+    // How this should probably work is it should yield a stream of futures of recordbatch, such that the underlying
+    // File is only read as each RB is looked at
+    let mut buf = vec![];
+    metadata.read_to_end(&mut buf).await.unwrap();
+    let mut input = deku::noseek::NoSeek::new(BufReader::new(buf.as_slice()));
+    let mut batches = vec![];
+    // let batches = stream::unfold(buf, |input| async move {
+    //     let res = RecordBatch::from_bytes((input, 0));
+
+    //     match res {
+    //         Ok(((left, _read), rb)) => Some((rb, left)),
+    //         _ => None,
+    //     }
+    // });
+
+    loop {
+        match RecordBatch::from_reader((&mut input, 0)) {
+            Ok((_, rb)) => {
+                batches.push(rb);
+            }
+            Err(_) => break,
+        }
+    }
+
+    // Clone target_topic_name for 'static move closure
+    let target_topic_name = target_topic_name.clone();
+    let matches = batches.into_iter().filter(|rb| {
+        rb.records.iter().any(|r| {
+            if let RecordValue::TopicRecord { topic_name, .. } = &r.value {
+                *topic_name == target_topic_name
+            } else {
+                false
+            }
+        })
+    });
+
+    Ok(matches.collect::<Vec<_>>())
+}
 
 #[cfg(test)]
 mod tests {
@@ -106,7 +159,6 @@ mod tests {
 
         env_logger::init();
         let (leftover, foo) = RecordBatch::from_bytes((data, 0)).unwrap();
-
 
         let (leftover, bar) = RecordBatch::from_bytes((leftover.0, 0)).unwrap();
 

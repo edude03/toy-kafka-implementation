@@ -1,7 +1,10 @@
 pub mod varint;
 use deku::prelude::*;
 
+use crate::varint::VarInt;
+
 pub mod cluster_metadata;
+pub mod kafka_types;
 
 pub const UNKNOWN_TOPIC_OR_PARTITION: u16 = 3;
 
@@ -96,13 +99,6 @@ pub struct DescribeTopicPartitionsResponseHeader {
     pub _tag_buffer: u8,
 }
 
-// #[derive(Debug, DekuRead, DekuWrite)]
-// struct CompactArray<T> {
-//     length: u8,
-//     #[deku(count = "length")]
-//     content: Vec<T>
-// }
-
 #[derive(Debug, DekuWrite)]
 pub struct DescribeTopicPartitionsV0TopicArray {
     pub length: u8,
@@ -110,7 +106,7 @@ pub struct DescribeTopicPartitionsV0TopicArray {
     pub topics: Vec<DescribeTopicPartitionsV0TopicArrayItem>,
 }
 
-#[derive(Clone, Debug, DekuRead, DekuWrite)]
+#[derive(PartialEq, Clone, Debug, DekuRead, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 pub struct CompactString {
     length: u8,
@@ -121,16 +117,12 @@ pub struct CompactString {
 #[derive(Debug, DekuRead, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 // TODO: Parameterize for clientid which is u16
+// Its actually an (unsigned? non=nullable?) VarInt
 pub struct ClientId {
     length: u16,
     #[deku(count = "length")]
     contents: Vec<u8>, // utf8
 }
-
-// struct CompactArray {
-//     length: u8,
-//     contents: T
-// }
 
 #[derive(Debug, DekuWrite, DekuRead, PartialEq)]
 #[deku(endian = "big", bit_order = "msb")]
@@ -165,7 +157,7 @@ pub struct DescribeTopicPartitionsV0TopicArrayItem {
     pub topic_name: CompactString,
     pub topic_id: [u8; 16], // 16 byte UUID
     pub is_internal: bool,  // 1 byte
-    pub partitions: u8,     // Should be compact array
+    pub partitions: PartitionResponseArray,
     pub operations: u32,
     pub _tag_buffer: u8,
 }
@@ -187,6 +179,52 @@ impl CompactString {
         CompactString {
             length,
             contents: bytes,
+        }
+    }
+}
+
+// #[macro_export]
+// macro_rules! compact_array {
+//     ($name:ident, $t:ty) => {
+//         #[derive(Clone, Debug, deku::DekuRead, deku::DekuWrite)]
+//         #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+//         pub struct $name {
+//             pub length: crate::varint::VarInt,
+//             #[deku(count = "length")]
+//             pub value: Vec<$t>,
+//         }
+//     };
+// }
+
+type BrokerId = i32;
+
+#[derive(Debug, DekuWrite)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+pub struct PartitionResponse {
+    pub error_code: i16,
+    pub partition_index: i32,
+    pub leader_id: BrokerId,
+    pub leader_epoch: i32,
+    pub replica_nodes: Vec<BrokerId>, // brokerId
+    pub is_r_nodes: Vec<BrokerId>,
+    pub eligible_leader_replicas: Vec<BrokerId>, // brokerId
+    pub last_known_elr: Vec<BrokerId>,
+    pub offline_replicas: Vec<BrokerId>,
+}
+
+#[derive(Debug, DekuWrite)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+pub struct PartitionResponseArray {
+    length: u8, //TODO: Should be varint but I need to impl DekuWrite for it
+    #[deku(count = "length")]
+    content: Vec<PartitionResponse>,
+}
+
+impl Into<PartitionResponseArray> for Vec<PartitionResponse> {
+    fn into(self) -> PartitionResponseArray {
+        PartitionResponseArray {
+            length: (self.len() + 1) as u8,
+            content: self,
         }
     }
 }
@@ -251,7 +289,10 @@ mod tests {
                     topic_name: CompactString::new("Foo".into()),
                     topic_id: [0x00; 16],
                     is_internal: false,
-                    partitions: 1,
+                    partitions: PartitionResponseArray {
+                        length: 0,
+                        content: vec![],
+                    },
                     operations: ops,
                     _tag_buffer: 0,
                 }],
