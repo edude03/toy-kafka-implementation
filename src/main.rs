@@ -174,7 +174,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
             length: (topics.len() as u8) + 1, // Hate this
             topics: topics,
         },
-        next_cursor: 0, // 0xff, // is null :/
+        next_cursor: 0xff, // is null :/
         _tag_buffer: 0,
     };
 
