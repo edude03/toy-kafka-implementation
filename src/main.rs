@@ -136,6 +136,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
                         ),
                         last_known_elr: BrokerIdArray::new(vec![]),
                         offline_replicas: BrokerIdArray::new(vec![]),
+                        tag_buffer: 0,
                     },
                 ))
             }
