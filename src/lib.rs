@@ -1,7 +1,7 @@
 pub mod varint;
 use deku::prelude::*;
 
-use crate::varint::VarInt;
+use crate::{kafka_types::compactarray::CompactArray, varint::VarInt};
 
 pub mod cluster_metadata;
 pub mod kafka_types;
@@ -183,20 +183,25 @@ impl CompactString {
     }
 }
 
-// #[macro_export]
-// macro_rules! compact_array {
-//     ($name:ident, $t:ty) => {
-//         #[derive(Clone, Debug, deku::DekuRead, deku::DekuWrite)]
-//         #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-//         pub struct $name {
-//             pub length: crate::varint::VarInt,
-//             #[deku(count = "length")]
-//             pub value: Vec<$t>,
-//         }
-//     };
-// }
-
 type BrokerId = i32;
+
+#[derive(Debug, DekuWrite)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+
+pub struct BrokerIdArray {
+    length: u8, // TODO: Impl writer for var int
+    #[deku(count = "length - 1")]
+    contents: Vec<BrokerId>,
+}
+
+impl BrokerIdArray {
+    pub fn new(input: Vec<BrokerId>) -> Self {
+        Self {
+            length: (input.len() as u8) + 1,
+            contents: input,
+        }
+    }
+}
 
 #[derive(Debug, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
@@ -205,11 +210,11 @@ pub struct PartitionResponse {
     pub partition_index: i32,
     pub leader_id: BrokerId,
     pub leader_epoch: i32,
-    pub replica_nodes: Vec<BrokerId>, // brokerId
-    pub is_r_nodes: Vec<BrokerId>,
-    pub eligible_leader_replicas: Vec<BrokerId>, // brokerId
-    pub last_known_elr: Vec<BrokerId>,
-    pub offline_replicas: Vec<BrokerId>,
+    pub replica_nodes: BrokerIdArray, // brokerId
+    pub is_r_nodes: BrokerIdArray,
+    pub eligible_leader_replicas: BrokerIdArray, // brokerId
+    pub last_known_elr: BrokerIdArray,
+    pub offline_replicas: BrokerIdArray,
 }
 
 #[derive(Debug, DekuWrite)]

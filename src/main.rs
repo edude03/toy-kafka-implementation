@@ -1,6 +1,6 @@
 use codecrafters_kafka::cluster_metadata::{dumb_find_topic_by_name, RecordValue};
 use codecrafters_kafka::{
-    ApiVersionItem, ApiVersionReplySuccess, DescribeTopicPartitionsRequest,
+    ApiVersionItem, ApiVersionReplySuccess, BrokerIdArray, DescribeTopicPartitionsRequest,
     DescribeTopicPartitionsResponseBody, DescribeTopicPartitionsV0TopicArray,
     DescribeTopicPartitionsV0TopicArrayItem, PartitionResponse, UNKNOWN_TOPIC_OR_PARTITION,
 };
@@ -70,6 +70,8 @@ fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
     }
 }
 
+// fn determine_eligible_leader_replicas(partition: RecordValue) -> Result<Vec<i32>, ()> {}
+
 async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result<Vec<u8>, u8> {
     // DescribeTopicPartitionsV0TopicArrayItem {
     //         error_code: UNKNOWN_TOPIC_OR_PARTITION,
@@ -127,11 +129,13 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
                         partition_index: 1,
                         leader_id: *leader_id,
                         leader_epoch: *leader_epoch,
-                        replica_nodes: vec![],
-                        is_r_nodes: vec![],
-                        eligible_leader_replicas: vec![],
-                        last_known_elr: vec![],
-                        offline_replicas: vec![],
+                        replica_nodes: BrokerIdArray::new(vec![]),
+                        is_r_nodes: BrokerIdArray::new(vec![]),
+                        eligible_leader_replicas: BrokerIdArray::new(
+                            vec![leader_id.to_owned()].into(),
+                        ),
+                        last_known_elr: BrokerIdArray::new(vec![]),
+                        offline_replicas: BrokerIdArray::new(vec![]),
                     },
                 ))
             }
