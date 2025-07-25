@@ -170,6 +170,8 @@ pub struct DescribeTopicPartitionsV0TopicArrayItem {
 pub struct DescribeTopicPartitionsResponseBody {
     pub throttle_time: u32,
     pub topics: DescribeTopicPartitionsV0TopicArray,
+
+    // TODO: Figure out how to represent option here, if Some() => return the inner T, else return 0xff
     pub next_cursor: u32, // Option<CompactString>, //CompactString,
     pub _tag_buffer: u8,
 }

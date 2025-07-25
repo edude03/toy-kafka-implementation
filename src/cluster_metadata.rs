@@ -97,10 +97,7 @@ pub enum RecordValue {
     },
 }
 
-// Called dumb because I haven't even started writing it and I know it's not designed properly
-pub async fn dumb_find_topic_by_name(
-    target_topic_name: &CompactString,
-) -> Result<Vec<RecordBatch>, ()> {
+async fn read_metadata_file() -> Result<Vec<RecordBatch>, ()> {
     // Load up the cluster metadata
     // TODO: Make the path settable
     let mut metadata = File::open(CLUSTER_METADATA_PATH).await.unwrap();
@@ -112,14 +109,6 @@ pub async fn dumb_find_topic_by_name(
     metadata.read_to_end(&mut buf).await.unwrap();
     let mut input = deku::noseek::NoSeek::new(BufReader::new(buf.as_slice()));
     let mut batches = vec![];
-    // let batches = stream::unfold(buf, |input| async move {
-    //     let res = RecordBatch::from_bytes((input, 0));
-
-    //     match res {
-    //         Ok(((left, _read), rb)) => Some((rb, left)),
-    //         _ => None,
-    //     }
-    // });
 
     loop {
         match RecordBatch::from_reader((&mut input, 0)) {
@@ -130,9 +119,18 @@ pub async fn dumb_find_topic_by_name(
         }
     }
 
+    Ok(batches)
+}
+
+// Called dumb because I haven't even started writing it and I know it's not designed properly
+pub async fn dumb_find_topic_by_name(
+    target_topic_name: &CompactString,
+) -> Result<Option<RecordBatch>, ()> {
+    let batches = read_metadata_file().await?;
+
     // Clone target_topic_name for 'static move closure
     let target_topic_name = target_topic_name.clone();
-    let matches = batches.into_iter().filter(|rb| {
+    let res = batches.into_iter().find(|rb| {
         rb.records.iter().any(|r| {
             if let RecordValue::TopicRecord { topic_name, .. } = &r.value {
                 *topic_name == target_topic_name
@@ -142,7 +140,7 @@ pub async fn dumb_find_topic_by_name(
         })
     });
 
-    Ok(matches.collect::<Vec<_>>())
+    Ok(res)
 }
 
 #[cfg(test)]

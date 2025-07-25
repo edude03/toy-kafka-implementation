@@ -7,6 +7,7 @@ use codecrafters_kafka::{
 };
 use codecrafters_kafka::{ApiVersionRequestBody, DescribeTopicPartitionsResponseHeader};
 use deku::{DekuContainerRead, DekuContainerWrite};
+use futures::{stream, StreamExt};
 use std::ops::Add;
 use tokio::io::BufWriter;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -73,6 +74,8 @@ fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
 
 // fn determine_eligible_leader_replicas(partition: RecordValue) -> Result<Vec<i32>, ()> {}
 
+// We essentially need a map of Topic Name => (TopicRecord, PartitionRecords)
+
 async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result<Vec<u8>, u8> {
     // for each topic_id in the input, map it to a response, error response if it can't be found, otherwise into<Response> otherwise
     let cs = r.topics.topics;
@@ -81,45 +84,49 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
     let mut topics: Vec<DescribeTopicPartitionsV0TopicArrayItem> = vec![];
 
     for t in cs {
-        let recordbatches = dumb_find_topic_by_name(&t).await.unwrap();
-        let record = recordbatches.iter().find_map(|r| {
-            r.records.iter().find_map(|r| {
-                if matches!(r.value, RecordValue::PartitionRecord { .. }) {
-                    Some(&r.value)
-                } else {
-                    None
-                }
-            })
-        });
+        let recordbatch = dumb_find_topic_by_name(&t).await.unwrap();
 
-        let lol = match record {
-            Some(RecordValue::PartitionRecord {
-                version,
-                partition_id,
-                topic_id,
-                replica_length,
-                replicas,
-                in_sync_replica_length,
-                in_sync_replicas,
-                removing_replica_length,
-                removing_replicas,
-                adding_replica_length,
-                adding_replicas,
-                leader_id,
-                leader_epoch,
-                partition_epoch,
-                directories_length,
-                directories,
-                tagged_field_count,
-            }) => {
-                // I don't know how the result should look so we'll just make it up
-                Some((
-                    topic_id,
-                    PartitionResponse {
+        let mut partition_resps = vec![];
+
+        let res = if let Some(rb) = recordbatch {
+            // Hella hack
+            let mut topic_id = [0x0u8; 16];
+
+            for r in rb.records {
+                let out = match r.value {
+                    RecordValue::TopicRecord {
+                        version,
+                        topic_name,
+                        topic_id: in_topic,
+                        tagged_field_count,
+                    } => {
+                        topic_id = in_topic;
+
+                        None
+                    }
+                    RecordValue::PartitionRecord {
+                        version,
+                        partition_id,
+                        topic_id,
+                        replica_length,
+                        replicas,
+                        in_sync_replica_length,
+                        in_sync_replicas,
+                        removing_replica_length,
+                        removing_replicas,
+                        adding_replica_length,
+                        adding_replicas,
+                        leader_id,
+                        leader_epoch,
+                        partition_epoch,
+                        directories_length,
+                        directories,
+                        tagged_field_count,
+                    } => Some(PartitionResponse {
                         error_code: 0,
                         partition_index: 1,
-                        leader_id: *leader_id,
-                        leader_epoch: *leader_epoch,
+                        leader_id: leader_id,
+                        leader_epoch: leader_epoch,
                         replica_nodes: BrokerIdArray::new(vec![]),
                         is_r_nodes: BrokerIdArray::new(vec![]),
                         eligible_leader_replicas: BrokerIdArray::new(
@@ -128,19 +135,21 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
                         last_known_elr: BrokerIdArray::new(vec![]),
                         offline_replicas: BrokerIdArray::new(vec![9]),
                         tag_buffer: 0,
-                    },
-                ))
-            }
-            Some(_) | None => None,
-        };
+                    }),
+                    _ => None,
+                };
 
-        let out = if let Some((topic_id, part)) = lol {
+                if let Some(r) = out {
+                    partition_resps.push(r);
+                }
+            }
+
             DescribeTopicPartitionsV0TopicArrayItem {
                 error_code: 0,
                 topic_name: t,
-                topic_id: topic_id.to_owned(),
+                topic_id,
                 is_internal: false, // need to get this from topic record
-                partitions: vec![part].into(),
+                partitions: partition_resps.into(),
                 operations: 0, // u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
                 _tag_buffer: 0,
             }
@@ -156,7 +165,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
             }
         };
 
-        topics.push(out);
+        topics.push(res);
     }
 
     let body = DescribeTopicPartitionsResponseBody {
