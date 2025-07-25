@@ -74,16 +74,6 @@ fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
 // fn determine_eligible_leader_replicas(partition: RecordValue) -> Result<Vec<i32>, ()> {}
 
 async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result<Vec<u8>, u8> {
-    // DescribeTopicPartitionsV0TopicArrayItem {
-    //         error_code: UNKNOWN_TOPIC_OR_PARTITION,
-    //         topic_name: topic.clone(),
-    //         topic_id: [0x00; 16],
-    //         is_internal: false,
-    //         partitions: 1,
-    //         operations: u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
-    //         _tag_buffer: 0,
-    //     }
-
     // for each topic_id in the input, map it to a response, error response if it can't be found, otherwise into<Response> otherwise
     let cs = r.topics.topics;
 
@@ -260,6 +250,7 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
                 };
             }
             codecrafters_kafka::RequestType::DescribeTopicPartitions => {
+                env_logger::init();
                 let request =
                     codecrafters_kafka::DescribeTopicPartitionsRequest::from_bytes((&buf, read));
 

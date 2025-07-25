@@ -121,9 +121,7 @@ pub struct ClientId {
 impl std::fmt::Debug for ClientId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ClientId")
-            .field("length", &self.length)
-            .field("contents", &self.contents)
-            .field("as string", &String::from_utf8_lossy(&self.contents))
+            .field("value", &String::from_utf8_lossy(&self.contents))
             .finish()
     }
 }
