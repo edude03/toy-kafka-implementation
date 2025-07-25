@@ -142,7 +142,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
                 is_internal: false, // need to get this from topic record
                 partitions: vec![part].into(),
                 operations: 0, // u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
-                // _tag_buffer: 0,
+                               // _tag_buffer: 0,
             }
         } else {
             DescribeTopicPartitionsV0TopicArrayItem {
@@ -152,7 +152,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
                 is_internal: false,
                 partitions: vec![].into(),
                 operations: 0, // u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
-                // _tag_buffer: 0,
+                               // _tag_buffer: 0,
             }
         };
 
@@ -165,7 +165,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
             length: (topics.len() as u8) + 1, // Hate this
             topics: topics,
         },
-        next_cursor: CompactString::new("test".into()), // is null :/
+        next_cursor: 0xff, //CompactString::new("test".into()), // is null :/
         _tag_buffer: 0,
     };
 

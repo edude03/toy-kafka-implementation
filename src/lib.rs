@@ -170,7 +170,7 @@ pub struct DescribeTopicPartitionsV0TopicArrayItem {
 pub struct DescribeTopicPartitionsResponseBody {
     pub throttle_time: u32,
     pub topics: DescribeTopicPartitionsV0TopicArray,
-    pub next_cursor: CompactString, //CompactString,
+    pub next_cursor: u8, // Option<CompactString>, //CompactString,
     pub _tag_buffer: u8,
 }
 
@@ -294,7 +294,7 @@ mod tests {
                     // _tag_buffer: 0,
                 }],
             },
-            next_cursor: CompactString::new("".into()), // is null :/
+            next_cursor: 0xff,
             _tag_buffer: 0,
         };
 
