@@ -165,7 +165,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
             length: (topics.len() as u8) + 1, // Hate this
             topics: topics,
         },
-        next_cursor: 0xff, //u32::from_be_bytes([0x2, 0x2, 0x2, 0x2]), //CompactString::new("test".into()), // is null :/
+        next_cursor: u32::from_be_bytes([0xff, 0x0, 0x0, 0x0]), //u32::from_be_bytes([0x2, 0x2, 0x2, 0x2]), //CompactString::new("test".into()), // is null :/
         _tag_buffer: 0,
     };
 
