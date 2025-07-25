@@ -250,7 +250,6 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
                 };
             }
             codecrafters_kafka::RequestType::DescribeTopicPartitions => {
-                env_logger::init();
                 let request =
                     codecrafters_kafka::DescribeTopicPartitionsRequest::from_bytes((&buf, read));
 
