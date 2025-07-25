@@ -175,7 +175,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
             length: (topics.len() as u8) + 1, // Hate this
             topics: topics,
         },
-        next_cursor: CompactString::new("".into()), // is null :/
+        next_cursor: CompactString::new("test".into()), // is null :/
         _tag_buffer: 0,
     };
 
