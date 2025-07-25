@@ -1,4 +1,5 @@
 use codecrafters_kafka::cluster_metadata::{dumb_find_topic_by_name, RecordValue};
+use codecrafters_kafka::kafka_types::compactstring::CompactString;
 use codecrafters_kafka::{
     ApiVersionItem, ApiVersionReplySuccess, BrokerIdArray, DescribeTopicPartitionsRequest,
     DescribeTopicPartitionsResponseBody, DescribeTopicPartitionsV0TopicArray,
@@ -174,7 +175,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
             length: (topics.len() as u8) + 1, // Hate this
             topics: topics,
         },
-        next_cursor: 0xff, // is null :/
+        next_cursor: CompactString::new("".into()), // is null :/
         _tag_buffer: 0,
     };
 

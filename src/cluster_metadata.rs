@@ -1,13 +1,12 @@
 use std::io::BufReader;
 
 //use crate::kafka_types::uuid::UUID;
-use crate::varint::VarInt;
-use futures::stream::{self, StreamExt};
+use crate::varint::{VarInt, VarIntCtx};
 
 use deku::{DekuContainerRead, DekuRead};
 use tokio::{fs::File, io::AsyncReadExt};
 
-use crate::CompactString;
+use crate::kafka_types::compactstring::CompactString;
 
 const CLUSTER_METADATA_PATH: &'static str =
     "/tmp/kraft-combined-logs/__cluster_metadata-0/00000000000000000000.log";
@@ -34,14 +33,14 @@ pub struct RecordBatch {
 #[derive(Debug, DekuRead)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 pub struct Record {
-    length: VarInt,
+    length: VarIntCtx,
     attributes: u8,
-    timestamp_delta: VarInt,
-    offset_delta: VarInt,
-    key_length: VarInt,
+    timestamp_delta: VarIntCtx,
+    offset_delta: VarIntCtx,
+    key_length: VarIntCtx,
     #[deku(count = "if key_length.0 > 0 { key_length.0 as usize } else { 0 }")]
     key: Vec<u8>,
-    value_length: VarInt,
+    value_length: VarIntCtx,
 
     // Hack, read in frame_version and t since all records seem to have them
     // That way we can extract t, and automatically have Value be the correct type

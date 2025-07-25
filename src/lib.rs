@@ -5,6 +5,7 @@ use crate::{kafka_types::compactarray::CompactArray, varint::VarInt};
 
 pub mod cluster_metadata;
 pub mod kafka_types;
+use kafka_types::compactstring::CompactString;
 
 pub const UNKNOWN_TOPIC_OR_PARTITION: u16 = 3;
 
@@ -100,18 +101,11 @@ pub struct DescribeTopicPartitionsResponseHeader {
 }
 
 #[derive(Debug, DekuWrite)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 pub struct DescribeTopicPartitionsV0TopicArray {
     pub length: u8,
     #[deku(count = "length")]
     pub topics: Vec<DescribeTopicPartitionsV0TopicArrayItem>,
-}
-
-#[derive(PartialEq, Clone, Debug, DekuRead, DekuWrite)]
-#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-pub struct CompactString {
-    length: u8,
-    #[deku(count = "length - 1")]
-    contents: Vec<u8>, // utf8
 }
 
 #[derive(DekuRead, DekuWrite)]
@@ -161,7 +155,7 @@ pub struct AuthorizedOperations {
 }
 
 #[derive(Debug, DekuWrite)]
-#[deku(endian = "big")]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 pub struct DescribeTopicPartitionsV0TopicArrayItem {
     pub error_code: u16,
     pub topic_name: CompactString,
@@ -174,23 +168,12 @@ pub struct DescribeTopicPartitionsV0TopicArrayItem {
 
 // v0
 #[derive(Debug, DekuWrite)]
+#[deku(endian = "big")]
 pub struct DescribeTopicPartitionsResponseBody {
     pub throttle_time: u32,
     pub topics: DescribeTopicPartitionsV0TopicArray,
-    pub next_cursor: u8,
+    pub next_cursor: CompactString, //CompactString,
     pub _tag_buffer: u8,
-}
-
-impl CompactString {
-    pub fn new(s: String) -> Self {
-        let bytes = s.into_bytes();
-        let len = bytes.len() + 1;
-        let length = len as u8;
-        CompactString {
-            length,
-            contents: bytes,
-        }
-    }
 }
 
 type BrokerId = i32;
@@ -313,7 +296,7 @@ mod tests {
                     _tag_buffer: 0,
                 }],
             },
-            next_cursor: 255, // is null :/
+            next_cursor: CompactString::new("".into()), // is null :/
             _tag_buffer: 0,
         };
 
