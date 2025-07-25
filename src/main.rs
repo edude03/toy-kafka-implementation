@@ -126,7 +126,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
                             vec![leader_id.to_owned()].into(),
                         ),
                         last_known_elr: BrokerIdArray::new(vec![]),
-                        offline_replicas: BrokerIdArray::new(vec![]),
+                        offline_replicas: BrokerIdArray::new(vec![1]),
                         tag_buffer: 0,
                     },
                 ))
