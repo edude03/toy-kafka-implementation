@@ -206,7 +206,7 @@ pub struct PartitionResponse {
     pub eligible_leader_replicas: BrokerIdArray, // brokerId
     pub last_known_elr: BrokerIdArray,
     pub offline_replicas: BrokerIdArray,
-    pub tag_buffer: i32,
+    pub tag_buffer: u8,
 }
 
 #[derive(Debug, DekuWrite)]
