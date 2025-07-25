@@ -161,7 +161,7 @@ pub struct DescribeTopicPartitionsV0TopicArrayItem {
     pub is_internal: bool,  // 1 byte
     pub partitions: PartitionResponseArray,
     pub operations: u32,
-    // pub _tag_buffer: u8,
+    pub _tag_buffer: u8,
 }
 
 // v0
@@ -291,7 +291,7 @@ mod tests {
                         content: vec![],
                     },
                     operations: ops,
-                    // _tag_buffer: 0,
+                    _tag_buffer: 0,
                 }],
             },
             next_cursor: 0xff,
