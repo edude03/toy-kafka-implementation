@@ -160,6 +160,8 @@ pub struct DescribeTopicPartitionsV0TopicArrayItem {
     pub topic_id: [u8; 16], // 16 byte UUID
     pub is_internal: bool,  // 1 byte
     pub partitions: PartitionResponseArray,
+
+    // TODO: Implement operations
     pub operations: u32,
     pub _tag_buffer: u8,
 }

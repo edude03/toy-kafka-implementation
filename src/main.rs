@@ -92,15 +92,15 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
             // Hella hack
             let mut topic_id = [0x0u8; 16];
 
-            for r in rb.records {
-                let out = match r.value {
+            for (count, r) in rb.records.iter().enumerate() {
+                let out = match &r.value {
                     RecordValue::TopicRecord {
                         version,
                         topic_name,
                         topic_id: in_topic,
                         tagged_field_count,
                     } => {
-                        topic_id = in_topic;
+                        topic_id = in_topic.clone();
 
                         None
                     }
@@ -124,9 +124,9 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
                         tagged_field_count,
                     } => Some(PartitionResponse {
                         error_code: 0,
-                        partition_index: 1,
-                        leader_id: leader_id,
-                        leader_epoch: leader_epoch,
+                        partition_index: count as i32,
+                        leader_id: *leader_id,
+                        leader_epoch: *leader_epoch,
                         replica_nodes: BrokerIdArray::new(vec![]),
                         is_r_nodes: BrokerIdArray::new(vec![]),
                         eligible_leader_replicas: BrokerIdArray::new(
