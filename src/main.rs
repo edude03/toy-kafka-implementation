@@ -285,7 +285,8 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
                         .expect("Failed");
                     writer.write_all(h_bytes).await.expect("Failed");
                     writer.write_all(&r).await.expect("Failed");
-                } else {
+                } else if let Err(e) = request {
+                    println!("Panic due to {e:?}");
                     panic!()
                 }
             }
