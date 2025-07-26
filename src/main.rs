@@ -246,10 +246,22 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
                 match handlers::fetch::handle_fetch(r).await {
                     Ok(b) => {
-                        // writer.write_all(message_size);
-                        // writer.write_all(correlation_id);
-                        println!("Result {b:?}");
-                        writer.write(&km.correlation_id.as_bytes()).await.unwrap();
+                        let cor_id = km.correlation_id.as_bytes();
+
+                        let mut out = vec![];
+                        let mut buf = BufWriter::new(&mut out);
+
+                        buf.write_all(cor_id).await.unwrap();
+                        buf.write_all(&b).await.unwrap();
+                        buf.flush().await.unwrap();
+
+                        let message_size: u32 = buf.buffer().len() as u32;
+
+                        writer.write_all(message_size.as_bytes()).await.unwrap();
+                        writer
+                            .write_all(&km.correlation_id.as_bytes())
+                            .await
+                            .unwrap();
                         writer.write_all(&b).await.unwrap();
                         writer.flush().await.unwrap();
                     }
