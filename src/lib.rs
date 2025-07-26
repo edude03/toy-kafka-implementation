@@ -4,7 +4,9 @@ use deku::prelude::*;
 use crate::{kafka_types::compactarray::CompactArray, varint::VarInt};
 
 pub mod cluster_metadata;
+pub mod handlers;
 pub mod kafka_types;
+
 use kafka_types::compactstring::CompactString;
 
 pub const UNKNOWN_TOPIC_OR_PARTITION: u16 = 3;

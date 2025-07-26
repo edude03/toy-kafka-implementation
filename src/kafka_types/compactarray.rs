@@ -1,25 +1,56 @@
-use deku::{DekuRead, DekuReader, DekuWriter};
+use deku::{ctx::Endian, no_std_io, writer::Writer, DekuError, DekuReader, DekuWriter};
 
-#[derive(Debug, PartialEq, DekuRead)]
-#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+use crate::varint::VarInt;
 
-pub struct CompactArray<T>
-where
-    T: for<'a> DekuReader<'a, deku::ctx::Endian> + for<'a> DekuWriter<deku::ctx::Endian>,
-{
-    length: u8,
-    #[deku(count = "length")]
-    value: Vec<T>,
+#[derive(Debug, PartialEq)]
+pub struct CompactArray<T> {
+    length: VarInt,
+    content: Vec<T>,
 }
 
-impl<T> CompactArray<T>
+impl<'a, T> DekuReader<'a, Endian> for CompactArray<T>
 where
-    T: for<'a> DekuReader<'a, deku::ctx::Endian> + for<'a> DekuWriter<deku::ctx::Endian>,
+    T: for<'b> DekuReader<'b, Endian>,
 {
-    pub fn new(input: Vec<T>) -> Self {
-        CompactArray {
-            length: (input.len() as u8) + 1,
-            value: input,
+    fn from_reader_with_ctx<R: deku::no_std_io::Read + no_std_io::Seek>(
+        reader: &mut deku::reader::Reader<R>,
+        endian: deku::ctx::Endian,
+    ) -> Result<Self, DekuError>
+    where
+        Self: Sized,
+    {
+        let length = <VarInt as DekuReader<'_, _>>::from_reader_with_ctx(reader, ())?;
+        let limit = deku::ctx::Limit::new_count(length.0 as usize);
+
+        let content =
+            <Vec<T> as DekuReader<'_, _>>::from_reader_with_ctx(reader, (limit, (endian)))?;
+
+        Ok(CompactArray { length, content })
+    }
+}
+
+impl<T> DekuWriter<Endian> for CompactArray<T>
+where
+    T: DekuWriter<Endian>,
+{
+    #[doc = " Write type to bytes"]
+    fn to_writer<W: no_std_io::Write + no_std_io::Seek>(
+        &self,
+        writer: &mut Writer<W>,
+        ctx: Endian,
+    ) -> Result<(), DekuError> {
+        self.content.to_writer(writer, ctx)?;
+        self.content.to_writer(writer, ctx)?;
+
+        Ok(())
+    }
+}
+
+impl<T> CompactArray<T> {
+    pub fn new() -> Self {
+        Self {
+            length: VarInt(0),
+            content: vec![],
         }
     }
 }
