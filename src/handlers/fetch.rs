@@ -1,6 +1,7 @@
 use deku::{DekuContainerWrite, DekuRead, DekuWrite};
+use futures::StreamExt;
 
-use crate::kafka_types::{compactarray::CompactArray, compactstring::CompactString};
+use crate::kafka_types::{compactarray::CompactArray, compactstring::CompactString, uuid::UUID};
 
 // https://kafka.apache.org/protocol.html#The_Messages_Fetch
 /*
@@ -26,6 +27,9 @@ Fetch Request (Version: 16) => max_wait_ms min_bytes max_bytes isolation_level s
   rack_id => COMPACT_STRING
  */
 
+// Consts
+const UNKNOWN_TOPIC: i16 = 100;
+
 #[derive(Debug, DekuRead)]
 #[deku(endian = "big")]
 pub struct FetchRequest {
@@ -43,7 +47,7 @@ pub struct FetchRequest {
 #[derive(Debug, DekuRead)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 struct Topic {
-    topic_id: [u8; 16],
+    topic_id: UUID,
     partition_len: u8,
     #[deku(count = "partition_len")]
     partitions: Vec<Partition>,
@@ -101,11 +105,9 @@ struct FetchResponse {
 
 #[derive(Debug, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-struct Response {
-    topic_id: [u8; 16],
-    partition_len: u8,
-    #[deku(count = "partition_len")]
-    partitions: Vec<PartitionResponse>,
+pub struct Response {
+    pub topic_id: UUID,
+    pub partitions: CompactArray<PartitionResponse>,
     _tagged_fields: u8,
 }
 
@@ -117,13 +119,9 @@ struct PartitionResponse {
     high_watermark: i64,
     last_stable_offset: i64,
     log_start_offset: i64,
-    aborted_transactions_len: u8,
-    #[deku(count = "aborted_transactions_len")]
-    aborted_transactions: Vec<AbortedTransaction>,
+    aborted_transactions: CompactArray<AbortedTransaction>,
     preferred_read_replica: i32,
-    records_len: u8,
-    #[deku(count = "records_len")]
-    records: Vec<u8>,
+    records: CompactArray<u8>,
     _tagged_fields: u8,
 }
 
@@ -135,14 +133,52 @@ struct AbortedTransaction {
     _tagged_fields: u8,
 }
 
+pub async fn find_topic(topic_id: &UUID) -> Result<Option<()>, ()> {
+    Ok(None)
+}
+
 pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
     println!("fetch request {r:?}");
+
+    let s = futures::stream::iter(r.topics.content);
+
+    let responses = s
+        .then(|t| {
+            let t = t.topic_id;
+            async move {
+                let result = find_topic(&t).await;
+                (t, result)
+            }
+        })
+        .map(|(id, result)| match result {
+            Ok(Some(t)) => todo!(),
+            Ok(None) => Response {
+                topic_id: id,
+                partitions: vec![PartitionResponse {
+                    partition_index: 0,
+                    error_code: UNKNOWN_TOPIC,
+                    high_watermark: 0,
+                    last_stable_offset: 0,
+                    log_start_offset: 0,
+                    aborted_transactions: CompactArray::new(),
+                    preferred_read_replica: 0,
+                    records: CompactArray::new(),
+                    _tagged_fields: 0,
+                }]
+                .into(),
+                _tagged_fields: 0,
+            },
+            Err(_) => panic!("Can't return error yet"),
+        })
+        .collect::<Vec<Response>>()
+        .await
+        .into();
 
     let res = FetchResponse {
         throttle_time_ms: 0,
         error_code: 0,
         session_id: 123,
-        responses: CompactArray::new(),
+        responses: responses,
         _tagged_fields: 0,
     };
 

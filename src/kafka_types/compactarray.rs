@@ -1,13 +1,17 @@
-use std::cmp::{max, min};
+use std::{
+    cmp::{max, min},
+    iter,
+};
 
 use deku::{ctx::Endian, no_std_io, writer::Writer, DekuError, DekuReader, DekuWriter};
 
 use crate::varint::{UnsignedVarInt, VarInt};
 
+// TODO: Impl array methods like iter() to make it easier to work with
 #[derive(Debug, PartialEq)]
 pub struct CompactArray<T> {
     length: VarInt,
-    content: Vec<T>,
+    pub content: Vec<T>,
 }
 
 impl<'a, T> DekuReader<'a, Endian> for CompactArray<T>
@@ -54,6 +58,17 @@ impl<T> CompactArray<T> {
         Self {
             length: VarInt(0),
             content: vec![],
+        }
+    }
+}
+
+impl<T> Into<CompactArray<T>> for Vec<T> {
+    fn into(self) -> CompactArray<T> {
+        CompactArray {
+            // TODO: Impl into for (unsigned)varint
+            //length: self.len().into(),
+            length: VarInt(self.len() as i64),
+            content: self,
         }
     }
 }
