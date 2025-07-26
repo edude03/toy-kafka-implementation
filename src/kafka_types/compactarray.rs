@@ -27,7 +27,7 @@ where
     {
         let length = <UnsignedVarInt as DekuReader<'_, _>>::from_reader_with_ctx(reader, ())?;
         println!("Got a length of {length:?}");
-        let limit = deku::ctx::Limit::new_count(max(length.0, 0) as usize);
+        let limit = deku::ctx::Limit::new_count(length.0.saturating_sub(1) as usize);
 
         let content =
             <Vec<T> as DekuReader<'_, _>>::from_reader_with_ctx(reader, (limit, (endian)))?;

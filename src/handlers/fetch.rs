@@ -48,9 +48,7 @@ pub struct FetchRequest {
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 struct Topic {
     topic_id: UUID,
-    partition_len: u8,
-    #[deku(count = "partition_len")]
-    partitions: Vec<Partition>,
+    partitions: CompactArray<Partition>,
     _tagged_fields: u8,
 }
 
@@ -222,8 +220,8 @@ mod tests {
     #[test]
     fn fetch_unknown_topic() {
         env_logger::init();
-        let input = hex!("000000300001001045b4e2f7000c6b61666b612d74657374657200000001f4000000010320000000000000000000000001010100");
-
+        //let input = hex!("000000300001001045b4e2f7000c6b61666b612d74657374657200000001f4000000010320000000000000000000000001010100");
+        let input = hex!("00000060000100104c8f91a700096b61666b612d636c6900000001f40000000103200000000000000000000000020000000000000000000000000046310200000000ffffffff000000000000ffffffffffffffffffff0000000000010100");
         let mut rdr = input.reader();
 
         let mut message_size = [0x0; 4];

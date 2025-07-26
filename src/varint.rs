@@ -28,6 +28,13 @@ impl<'a> DekuReader<'a, ()> for UnsignedVarInt {
         let mut shift = 0;
         loop {
             let mut byte = [0u8; 1];
+
+            // Trying a hack
+            if byte == [0xff] {
+                value = 0;
+                break;
+            }
+
             reader.read_bytes(1, &mut byte, deku::ctx::Order::Lsb0)?;
             value |= (byte[0] as u64) << shift;
             shift += 7;
