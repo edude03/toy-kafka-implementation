@@ -1,0 +1,150 @@
+use deku::{DekuContainerWrite, DekuRead, DekuWrite};
+
+use crate::kafka_types::{compactarray::CompactArray, compactstring::CompactString};
+
+// https://kafka.apache.org/protocol.html#The_Messages_Fetch
+/*
+Fetch Request (Version: 16) => max_wait_ms min_bytes max_bytes isolation_level session_id session_epoch [topics] [forgotten_topics_data] rack_id _tagged_fields
+  max_wait_ms => INT32
+  min_bytes => INT32
+  max_bytes => INT32
+  isolation_level => INT8
+  session_id => INT32
+  session_epoch => INT32
+  topics => topic_id [partitions] _tagged_fields
+    topic_id => UUID
+    partitions => partition current_leader_epoch fetch_offset last_fetched_epoch log_start_offset partition_max_bytes _tagged_fields
+      partition => INT32
+      current_leader_epoch => INT32
+      fetch_offset => INT64
+      last_fetched_epoch => INT32
+      log_start_offset => INT64
+      partition_max_bytes => INT32
+  forgotten_topics_data => topic_id [partitions] _tagged_fields
+    topic_id => UUID
+    partitions => INT32
+  rack_id => COMPACT_STRING
+ */
+
+#[derive(Debug, DekuRead)]
+#[deku(endian = "big")]
+struct FetchRequest {
+    max_wait_ms: i32,
+    min_bytes: i32,
+    max_bytes: i32,
+    isolation_level: i8,
+    session_id: i32,
+    session_epoch: i32,
+    topics: CompactArray<Topic>,
+    forgotten_topics_data: CompactArray<ForgottenTopic>,
+    rack_id: CompactString,
+}
+
+#[derive(Debug, DekuRead)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+struct Topic {
+    topic_id: [u8; 16],
+    partition_len: u8,
+    #[deku(count = "partition_len")]
+    partitions: Vec<Partition>,
+    _tagged_fields: u8,
+}
+
+#[derive(Debug, DekuRead)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+
+struct Partition {
+    partition: i32,
+    current_leader_epoch: i32,
+    fetch_offset: i64,
+    last_fetched_epoch: i32,
+    log_start_offset: i64,
+    partition_max_bytes: i32,
+}
+
+#[derive(Debug, DekuRead)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+struct ForgottenTopic {
+    topic_id: [u8; 16],
+    partitions: i32,
+    _tagged_fields: u8,
+}
+
+/*
+Fetch Response (Version: 16) => throttle_time_ms error_code session_id [responses] _tagged_fields
+  throttle_time_ms => INT32
+  error_code => INT16
+  session_id => INT32
+  responses => topic_id [partitions] _tagged_fields
+    topic_id => UUID
+    partitions => partition_index error_code high_watermark last_stable_offset log_start_offset [aborted_transactions] preferred_read_replica records _tagged_fields
+      partition_index => INT32
+      error_code => INT16
+      high_watermark => INT64
+      last_stable_offset => INT64
+      log_start_offset => INT64
+      aborted_transactions => producer_id first_offset _tagged_fields
+        producer_id => INT64
+        first_offset => INT64
+      preferred_read_replica => INT32
+      records => COMPACT_RECORDS
+*/
+#[derive(Debug, DekuWrite)]
+#[deku(endian = "big")]
+struct FetchResponse {
+    throttle_time_ms: i32,
+    error_code: i16,
+    session_id: i32,
+    responses: CompactArray<Response>,
+    _tagged_fields: u8,
+}
+
+#[derive(Debug, DekuWrite)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+struct Response {
+    topic_id: [u8; 16],
+    partition_len: u8,
+    #[deku(count = "partition_len")]
+    partitions: Vec<PartitionResponse>,
+    _tagged_fields: u8,
+}
+
+#[derive(Debug, DekuWrite)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+struct PartitionResponse {
+    partition_index: i32,
+    error_code: i16,
+    high_watermark: i64,
+    last_stable_offset: i64,
+    log_start_offset: i64,
+    aborted_transactions_len: u8,
+    #[deku(count = "aborted_transactions_len")]
+    aborted_transactions: Vec<AbortedTransaction>,
+    preferred_read_replica: i32,
+    records_len: u8,
+    #[deku(count = "records_len")]
+    records: Vec<u8>,
+    _tagged_fields: u8,
+}
+
+#[derive(Debug, DekuWrite)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+struct AbortedTransaction {
+    producer_id: i64,
+    first_offset: i64,
+    _tagged_fields: u8,
+}
+
+async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
+    println!("fetch request {r:?}");
+
+    let res = FetchResponse {
+        throttle_time_ms: 0,
+        error_code: 0,
+        session_id: 0,
+        responses: CompactArray::new(),
+        _tagged_fields: 0,
+    };
+
+    res.to_bytes().map_err(|_e| ())
+}
