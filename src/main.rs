@@ -248,13 +248,13 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
                 match handlers::fetch::handle_fetch(r).await {
                     Ok(b) => {
-                        let cor_id = km.correlation_id.as_bytes();
+                        let cor_id = I32::from(km.correlation_id);
 
                         let mut out = vec![];
                         let mut buf = BufWriter::new(&mut out);
                         let tag_buf = [0u8; 1];
 
-                        buf.write_all(cor_id).await.unwrap();
+                        buf.write_all(cor_id.as_bytes()).await.unwrap();
                         buf.write_all(&tag_buf).await.unwrap();
                         buf.write_all(&b).await.unwrap();
                         buf.flush().await.unwrap();
