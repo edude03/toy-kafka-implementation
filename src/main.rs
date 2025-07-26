@@ -261,7 +261,10 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
                         println!("message size is {message_size}");
 
-                        writer.write_all(message_size.as_bytes()).await.unwrap();
+                        writer
+                            .write_all(U32::from(message_size).as_bytes())
+                            .await
+                            .unwrap();
                         writer.write_all(&out).await.unwrap();
                     }
                     Err(_) => {
