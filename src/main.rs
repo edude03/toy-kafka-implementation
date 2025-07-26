@@ -249,6 +249,7 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
                         // writer.write_all(message_size);
                         // writer.write_all(correlation_id);
                         println!("Result {b:?}");
+                        writer.write(&km.correlation_id.as_bytes()).await.unwrap();
                         writer.write_all(&b).await.unwrap();
                         writer.flush().await.unwrap();
                     }
