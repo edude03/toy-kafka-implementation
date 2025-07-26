@@ -141,7 +141,7 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
     let res = FetchResponse {
         throttle_time_ms: 0,
         error_code: 0,
-        session_id: 0,
+        session_id: 123,
         responses: CompactArray::new(),
         _tagged_fields: 0,
     };
