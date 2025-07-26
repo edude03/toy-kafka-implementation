@@ -180,6 +180,8 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
         _tagged_fields: 0,
     };
 
+    println!("fetch response {res:?}");
+
     res.to_bytes().map_err(|_e| ())
 }
 
