@@ -42,7 +42,7 @@ where
         writer: &mut Writer<W>,
         ctx: Endian,
     ) -> Result<(), DekuError> {
-        self.length.0.to_writer(writer, ctx)?;
+        self.length.to_writer(writer, ())?;
         self.content.to_writer(writer, ctx)?;
 
         Ok(())

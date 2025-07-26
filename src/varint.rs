@@ -1,5 +1,6 @@
 use deku::{
     ctx::Endian, no_std_io, prelude::DekuReader, reader::Reader, DekuContainerRead, DekuError,
+    DekuWriter,
 };
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct UnsignedVarInt(pub u64);
@@ -9,6 +10,10 @@ pub struct VarInt(pub i64);
 
 fn zigzag_decode(n: u64) -> i64 {
     ((n >> 1) as i64) ^ (-((n & 1) as i64))
+}
+
+fn zigzag_encode(n: i64) -> u64 {
+    ((n << 1) ^ (n >> 63)) as u64
 }
 
 impl<'a> DekuReader<'a, ()> for UnsignedVarInt {
@@ -45,6 +50,12 @@ impl Into<VarInt> for UnsignedVarInt {
     }
 }
 
+impl Into<UnsignedVarInt> for VarInt {
+    fn into(self) -> UnsignedVarInt {
+        UnsignedVarInt(zigzag_encode(self.0))
+    }
+}
+
 impl<'a> DekuReader<'a, ()> for VarInt {
     fn from_reader_with_ctx<R: no_std_io::Read + no_std_io::Seek>(
         reader: &mut Reader<R>,
@@ -55,6 +66,45 @@ impl<'a> DekuReader<'a, ()> for VarInt {
     {
         let val = UnsignedVarInt::from_reader_with_ctx(reader, ctx)?;
         Ok(val.into())
+    }
+}
+
+impl<'a> DekuWriter for VarInt {
+    #[doc = " Write type to bytes"]
+    fn to_writer<W: no_std_io::Write + no_std_io::Seek>(
+        &self,
+        writer: &mut deku::writer::Writer<W>,
+        ctx: (),
+    ) -> Result<(), DekuError> {
+        // Sorry ownership system, I'm not doing this as zero copy anyway
+        let val = UnsignedVarInt(zigzag_encode(self.0));
+        val.to_writer(writer, ctx)?;
+        Ok(())
+    }
+}
+
+impl<'a> DekuWriter for UnsignedVarInt {
+    #[doc = " Write type to bytes"]
+    fn to_writer<W: no_std_io::Write + no_std_io::Seek>(
+        &self,
+        writer: &mut deku::writer::Writer<W>,
+        _ctx: (),
+    ) -> Result<(), DekuError> {
+        let mut value = self.0;
+        loop {
+            let mut byte = (value & 0x7F) as u8;
+            value >>= 7;
+            if value != 0 {
+                byte |= 0x80;
+            }
+
+            // Calling this in a loop seems sketch, but should be a max of 4 times anyway.
+            writer.write_bytes(&[byte])?;
+            if value == 0 {
+                break;
+            }
+        }
+        Ok(())
     }
 }
 
