@@ -240,6 +240,7 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
         match km.api_key {
             codecrafters_kafka::RequestType::Fetch => {
+                println!("Got a fetch request, decoding it");
                 let (_, r) = handlers::fetch::FetchRequest::from_bytes((&buf, read))
                     .expect("Couldnt decode fetch request");
 
