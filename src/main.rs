@@ -252,8 +252,10 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
                         let mut out = vec![];
                         let mut buf = BufWriter::new(&mut out);
+                        let tag_buf = [0u8; 1];
 
                         buf.write_all(cor_id).await.unwrap();
+                        buf.write_all(&tag_buf).await.unwrap();
                         buf.write_all(&b).await.unwrap();
                         buf.flush().await.unwrap();
 
