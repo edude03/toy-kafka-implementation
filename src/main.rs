@@ -257,6 +257,8 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
                         let message_size: u32 = buf.buffer().len() as u32;
 
+                        println!("message size is {message_size}");
+
                         writer.write_all(message_size.as_bytes()).await.unwrap();
                         writer
                             .write_all(&km.correlation_id.as_bytes())
