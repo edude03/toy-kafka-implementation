@@ -11,6 +11,7 @@ use crate::kafka_types::compactstring::CompactString;
 const CLUSTER_METADATA_PATH: &'static str =
     "/tmp/kraft-combined-logs/__cluster_metadata-0/00000000000000000000.log";
 
+// https://kafka.apache.org/documentation/#recordbatch
 #[derive(Debug, DekuRead)]
 #[deku(endian = "big")]
 pub struct RecordBatch {
@@ -97,6 +98,7 @@ pub enum RecordValue {
     },
 }
 
+// Gets called everytime you read from the metadata, which is dumb
 async fn read_metadata_file() -> Result<Vec<RecordBatch>, ()> {
     // Load up the cluster metadata
     // TODO: Make the path settable
@@ -128,12 +130,10 @@ pub async fn dumb_find_topic_by_name(
 ) -> Result<Option<RecordBatch>, ()> {
     let batches = read_metadata_file().await?;
 
-    // Clone target_topic_name for 'static move closure
-    let target_topic_name = target_topic_name.clone();
     let res = batches.into_iter().find(|rb| {
         rb.records.iter().any(|r| {
             if let RecordValue::TopicRecord { topic_name, .. } = &r.value {
-                *topic_name == target_topic_name
+                *topic_name == *target_topic_name
             } else {
                 false
             }

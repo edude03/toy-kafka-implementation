@@ -89,7 +89,8 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
         let mut partition_resps = vec![];
 
         let res = if let Some(rb) = recordbatch {
-            // Hella hack
+            // Hella hacks
+            let mut partition_count = 0;
             let mut topic_id = [0x0u8; 16];
 
             for (count, r) in rb.records.iter().enumerate() {
@@ -124,7 +125,11 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
                         tagged_field_count,
                     } => Some(PartitionResponse {
                         error_code: 0,
-                        partition_index: count as i32,
+                        partition_index: {
+                            let cur = partition_count;
+                            partition_count = partition_count.add(1);
+                            cur
+                        },
                         leader_id: *leader_id,
                         leader_epoch: *leader_epoch,
                         replica_nodes: BrokerIdArray::new(vec![]),
