@@ -13,6 +13,8 @@ pub const UNKNOWN_TOPIC_OR_PARTITION: u16 = 3;
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 #[deku(id_type = "u16")]
 pub enum RequestType {
+    #[deku(id = "1")]
+    Fetch,
     #[deku(id = "18")]
     ApiVersions,
     #[deku(id = "75")]

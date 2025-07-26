@@ -33,8 +33,11 @@ struct KafkaMessageHeader {
     error_code: U16,
 }
 
+// Should be able to reuse these in the deku variants
 const API_VERSION_REQUEST: u16 = 18; // V4, todo fill out with the rest of consts
 const DESCRIBE_TOPIC_PARTITIONS: u16 = 75;
+const FETCH: u16 = 1;
+
 const HEADER_SIZE: u32 = size_of::<KafkaMessageHeader>() as u32 - 4;
 
 fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
@@ -51,6 +54,12 @@ fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
                     api_key: DESCRIBE_TOPIC_PARTITIONS,
                     min_version: 0 as u16,
                     max_version: 4 as u16,
+                    tag_buffer: 0,
+                },
+                ApiVersionItem {
+                    api_key: FETCH,
+                    min_version: 0,
+                    max_version: 16,
                     tag_buffer: 0,
                 },
             ];
@@ -229,6 +238,7 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
         println!("Got a KafkaMessage {:?}", km);
 
         match km.api_key {
+            codecrafters_kafka::RequestType::Fetch => {}
             codecrafters_kafka::RequestType::ApiVersions => {
                 // If we have a v4 request we need to read the body as well
                 let _request_body = ApiVersionRequestBody::from_bytes((&buf, read)).expect("dunno");
