@@ -1,10 +1,12 @@
+use std::cmp::{max, min};
+
 use deku::{ctx::Endian, no_std_io, writer::Writer, DekuError, DekuReader, DekuWriter};
 
 use crate::varint::{UnsignedVarInt, VarInt};
 
 #[derive(Debug, PartialEq)]
 pub struct CompactArray<T> {
-    length: UnsignedVarInt,
+    length: VarInt,
     content: Vec<T>,
 }
 
@@ -19,9 +21,9 @@ where
     where
         Self: Sized,
     {
-        let length = <UnsignedVarInt as DekuReader<'_, _>>::from_reader_with_ctx(reader, ())?;
+        let length = <VarInt as DekuReader<'_, _>>::from_reader_with_ctx(reader, ())?;
         println!("Got a length of {length:?}");
-        let limit = deku::ctx::Limit::new_count(length.0 as usize);
+        let limit = deku::ctx::Limit::new_count(max(length.0, 0) as usize);
 
         let content =
             <Vec<T> as DekuReader<'_, _>>::from_reader_with_ctx(reader, (limit, (endian)))?;
@@ -50,7 +52,7 @@ where
 impl<T> CompactArray<T> {
     pub fn new() -> Self {
         Self {
-            length: UnsignedVarInt(0),
+            length: VarInt(0),
             content: vec![],
         }
     }

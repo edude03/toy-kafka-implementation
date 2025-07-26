@@ -148,3 +148,38 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
 
     res.to_bytes().map_err(|_e| ())
 }
+
+#[cfg(test)]
+mod tests {
+    use std::io::Read;
+
+    use crate::KafkaMessageHeaderV2;
+
+    use super::*;
+    use bytes::Buf;
+    use deku::DekuContainerRead;
+    use hexlit::hex;
+
+    #[test]
+    fn basic() {
+        env_logger::init();
+        let input = hex!("000000300001001045b4e2f7000c6b61666b612d74657374657200000001f4000000010320000000000000000000000001010100");
+
+        let mut rdr = input.reader();
+
+        let mut message_size = [0x0; 4];
+        rdr.read_exact(&mut message_size).unwrap();
+        println!("Message size is {}", u32::from_be_bytes(message_size));
+
+        let mut rdr_wrapper = deku::noseek::NoSeek::new(&mut rdr);
+
+        let header = KafkaMessageHeaderV2::from_reader((&mut rdr_wrapper, 0)).unwrap();
+
+        println!("{:?}", header);
+
+        // Because we know its a DescribeTopic we'll cheat and read it as such
+        let (_, request) = FetchRequest::from_reader((&mut rdr_wrapper, 0)).unwrap();
+
+        println!("{request:?}");
+    }
+}
