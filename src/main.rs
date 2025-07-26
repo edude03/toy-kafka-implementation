@@ -261,7 +261,6 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
                         writer.write_all(message_size.as_bytes()).await.unwrap();
                         writer.write_all(&out).await.unwrap();
-                        writer.flush().await.unwrap();
                     }
                     Err(_) => {
                         panic!("dunno")
