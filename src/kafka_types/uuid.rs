@@ -1,5 +1,5 @@
 use deku::{DekuRead, DekuWrite};
 
-#[derive(Debug, DekuRead, DekuWrite)]
+#[derive(Debug, DekuRead, DekuWrite, PartialEq, Clone)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-pub struct UUID([u8; 16]);
+pub struct UUID(pub [u8; 16]);

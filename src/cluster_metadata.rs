@@ -1,7 +1,10 @@
 use std::io::BufReader;
 
 //use crate::kafka_types::uuid::UUID;
-use crate::varint::{VarInt, VarIntCtx};
+use crate::{
+    kafka_types::uuid::UUID,
+    varint::{VarInt, VarIntCtx},
+};
 
 use deku::{DekuContainerRead, DekuRead};
 use tokio::{fs::File, io::AsyncReadExt};
@@ -68,7 +71,7 @@ pub enum RecordValue {
     TopicRecord {
         version: u8,
         topic_name: CompactString,
-        topic_id: [u8; 16],
+        topic_id: UUID,
         tagged_field_count: u8,
     },
     #[deku(id = "0x03")]
@@ -134,6 +137,23 @@ pub async fn dumb_find_topic_by_name(
         rb.records.iter().any(|r| {
             if let RecordValue::TopicRecord { topic_name, .. } = &r.value {
                 *topic_name == *target_topic_name
+            } else {
+                false
+            }
+        })
+    });
+
+    Ok(res)
+}
+
+// Called dumb because it's implemented just like the _by_name version that sucks
+pub async fn dumb_find_topic_by_uuid(target_topic_uuid: &UUID) -> Result<Option<RecordBatch>, ()> {
+    let batches = read_metadata_file().await?;
+
+    let res = batches.into_iter().find(|rb| {
+        rb.records.iter().any(|r| {
+            if let RecordValue::TopicRecord { topic_id, .. } = &r.value {
+                *topic_id == *target_topic_uuid
             } else {
                 false
             }

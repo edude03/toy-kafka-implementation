@@ -1,7 +1,10 @@
 use deku::{DekuContainerWrite, DekuRead, DekuWrite};
 use futures::StreamExt;
 
-use crate::kafka_types::{compactarray::CompactArray, compactstring::CompactString, uuid::UUID};
+use crate::{
+    cluster_metadata::RecordBatch,
+    kafka_types::{compactarray::CompactArray, compactstring::CompactString, uuid::UUID},
+};
 
 // https://kafka.apache.org/protocol.html#The_Messages_Fetch
 /*
@@ -148,8 +151,8 @@ struct AbortedTransaction {
     _tagged_fields: u8,
 }
 
-pub async fn find_topic(topic_id: &UUID) -> Result<Option<()>, ()> {
-    Ok(None)
+pub async fn find_topic(topic_id: &UUID) -> Result<Option<RecordBatch>, ()> {
+    crate::cluster_metadata::dumb_find_topic_by_uuid(topic_id).await
 }
 
 pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
@@ -166,7 +169,22 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
             }
         })
         .map(|(id, result)| match result {
-            Ok(Some(t)) => todo!(),
+            Ok(Some(t)) => Response {
+                topic_id: id,
+                partitions: vec![PartitionResponse {
+                    partition_index: 0,
+                    error_code: 0,
+                    high_watermark: 0,
+                    last_stable_offset: 0,
+                    log_start_offset: 0,
+                    aborted_transactions: CompactArray::new(),
+                    preferred_read_replica: 0,
+                    records: CompactArray::new(), // TODO Compact Records
+                    _tagged_fields: 0,
+                }]
+                .into(),
+                _tagged_fields: 0,
+            },
             Ok(None) => Response {
                 topic_id: id,
                 partitions: vec![PartitionResponse {

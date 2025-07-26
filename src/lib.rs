@@ -1,7 +1,10 @@
 pub mod varint;
 use deku::prelude::*;
 
-use crate::{kafka_types::compactarray::CompactArray, varint::VarInt};
+use crate::{
+    kafka_types::{compactarray::CompactArray, uuid::UUID},
+    varint::VarInt,
+};
 
 pub mod cluster_metadata;
 pub mod handlers;
@@ -159,8 +162,8 @@ pub struct AuthorizedOperations {
 pub struct DescribeTopicPartitionsV0TopicArrayItem {
     pub error_code: u16,
     pub topic_name: CompactString,
-    pub topic_id: [u8; 16], // 16 byte UUID
-    pub is_internal: bool,  // 1 byte
+    pub topic_id: UUID,    // 16 byte UUID
+    pub is_internal: bool, // 1 byte
     pub partitions: PartitionResponseArray,
 
     // TODO: Implement operations
@@ -290,7 +293,7 @@ mod tests {
                 topics: vec![DescribeTopicPartitionsV0TopicArrayItem {
                     error_code: UNKNOWN_TOPIC_OR_PARTITION,
                     topic_name: CompactString::new("Foo".into()), // compact NULLABLE string
-                    topic_id: [0x00; 16],
+                    topic_id: UUID([0x00; 16]),
                     is_internal: false,
                     partitions: PartitionResponseArray {
                         length: 0,

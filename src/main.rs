@@ -1,5 +1,6 @@
 use codecrafters_kafka::cluster_metadata::{dumb_find_topic_by_name, RecordValue};
 use codecrafters_kafka::kafka_types::compactstring::CompactString;
+use codecrafters_kafka::kafka_types::uuid::UUID;
 use codecrafters_kafka::{
     handlers, ApiVersionItem, ApiVersionReplySuccess, BrokerIdArray,
     DescribeTopicPartitionsRequest, DescribeTopicPartitionsResponseBody,
@@ -101,7 +102,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
         let res = if let Some(rb) = recordbatch {
             // Hella hacks
             let mut partition_count = 0;
-            let mut topic_id = [0x0u8; 16];
+            let mut topic_id = UUID([0x0u8; 16]);
 
             for (count, r) in rb.records.iter().enumerate() {
                 let out = match &r.value {
@@ -173,7 +174,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
             DescribeTopicPartitionsV0TopicArrayItem {
                 error_code: UNKNOWN_TOPIC_OR_PARTITION,
                 topic_name: t.name,
-                topic_id: [0x00; 16],
+                topic_id: UUID([0x00; 16]),
                 is_internal: false,
                 partitions: vec![].into(),
                 operations: 0, // u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
