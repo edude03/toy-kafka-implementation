@@ -111,7 +111,7 @@ pub struct Response {
 
 #[derive(Debug, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-struct PartitionResponse {
+struct PartitionResponseOK {
     partition_index: i32,
     error_code: i16,
     high_watermark: i64,
@@ -121,6 +121,23 @@ struct PartitionResponse {
     preferred_read_replica: i32,
     records: CompactArray<u8>,
     _tagged_fields: u8,
+}
+
+#[derive(Debug, DekuWrite)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+struct PartitionResponseFail {
+    partition_index: i32,
+    error_code: i16,
+}
+
+#[derive(Debug, DekuWrite)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian", id_type = "_")]
+
+enum PartitionResponse {
+    #[deku(id = 123)]
+    Ok(PartitionResponseOK),
+    #[deku(id = 432)]
+    Err(PartitionResponseFail),
 }
 
 #[derive(Debug, DekuWrite)]
@@ -152,17 +169,10 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
             Ok(Some(t)) => todo!(),
             Ok(None) => Response {
                 topic_id: id,
-                partitions: vec![PartitionResponse {
+                partitions: vec![PartitionResponse::Err(PartitionResponseFail {
                     partition_index: 0,
                     error_code: UNKNOWN_TOPIC,
-                    high_watermark: 0,
-                    last_stable_offset: 0,
-                    log_start_offset: 0,
-                    aborted_transactions: CompactArray::new(),
-                    preferred_read_replica: 0,
-                    records: CompactArray::new(),
-                    _tagged_fields: 0,
-                }]
+                })]
                 .into(),
                 _tagged_fields: 0,
             },
