@@ -159,6 +159,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
                 _tag_buffer: 0,
             }
         } else {
+            println!("Error processing topic {t:?}");
             DescribeTopicPartitionsV0TopicArrayItem {
                 error_code: UNKNOWN_TOPIC_OR_PARTITION,
                 topic_name: t,

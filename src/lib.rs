@@ -287,7 +287,7 @@ mod tests {
                 length: 2, // Hate this
                 topics: vec![DescribeTopicPartitionsV0TopicArrayItem {
                     error_code: UNKNOWN_TOPIC_OR_PARTITION,
-                    topic_name: CompactString::new("Foo".into()),
+                    topic_name: CompactString::new("Foo".into()), // compact NULLABLE string
                     topic_id: [0x00; 16],
                     is_internal: false,
                     partitions: PartitionResponseArray {
