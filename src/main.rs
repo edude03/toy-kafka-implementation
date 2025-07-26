@@ -1,9 +1,10 @@
 use codecrafters_kafka::cluster_metadata::{dumb_find_topic_by_name, RecordValue};
 use codecrafters_kafka::kafka_types::compactstring::CompactString;
 use codecrafters_kafka::{
-    ApiVersionItem, ApiVersionReplySuccess, BrokerIdArray, DescribeTopicPartitionsRequest,
-    DescribeTopicPartitionsResponseBody, DescribeTopicPartitionsV0TopicArray,
-    DescribeTopicPartitionsV0TopicArrayItem, PartitionResponse, UNKNOWN_TOPIC_OR_PARTITION,
+    handlers, ApiVersionItem, ApiVersionReplySuccess, BrokerIdArray,
+    DescribeTopicPartitionsRequest, DescribeTopicPartitionsResponseBody,
+    DescribeTopicPartitionsV0TopicArray, DescribeTopicPartitionsV0TopicArrayItem,
+    PartitionResponse, UNKNOWN_TOPIC_OR_PARTITION,
 };
 use codecrafters_kafka::{ApiVersionRequestBody, DescribeTopicPartitionsResponseHeader};
 use deku::{DekuContainerRead, DekuContainerWrite};
@@ -238,7 +239,22 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
         println!("Got a KafkaMessage {:?}", km);
 
         match km.api_key {
-            codecrafters_kafka::RequestType::Fetch => {}
+            codecrafters_kafka::RequestType::Fetch => {
+                let (_, r) = handlers::fetch::FetchRequest::from_bytes((&buf, read))
+                    .expect("Couldnt decode fetch request");
+
+                match handlers::fetch::handle_fetch(r).await {
+                    Ok(b) => {
+                        // writer.write_all(message_size);
+                        // writer.write_all(correlation_id);
+                        writer.write_all(&b).await.unwrap();
+                        writer.flush().await.unwrap();
+                    }
+                    Err(_) => {
+                        panic!("dunno")
+                    }
+                }
+            }
             codecrafters_kafka::RequestType::ApiVersions => {
                 // If we have a v4 request we need to read the body as well
                 let _request_body = ApiVersionRequestBody::from_bytes((&buf, read)).expect("dunno");

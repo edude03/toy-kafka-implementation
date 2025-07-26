@@ -28,7 +28,7 @@ Fetch Request (Version: 16) => max_wait_ms min_bytes max_bytes isolation_level s
 
 #[derive(Debug, DekuRead)]
 #[deku(endian = "big")]
-struct FetchRequest {
+pub struct FetchRequest {
     max_wait_ms: i32,
     min_bytes: i32,
     max_bytes: i32,
@@ -135,7 +135,7 @@ struct AbortedTransaction {
     _tagged_fields: u8,
 }
 
-async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
+pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
     println!("fetch request {r:?}");
 
     let res = FetchResponse {
