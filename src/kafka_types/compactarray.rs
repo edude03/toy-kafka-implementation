@@ -46,7 +46,8 @@ where
         writer: &mut Writer<W>,
         ctx: Endian,
     ) -> Result<(), DekuError> {
-        self.length.to_writer(writer, ())?;
+        let len = self.length.0.saturating_add(1);
+        UnsignedVarInt(len).to_writer(writer, ())?;
         self.content.to_writer(writer, ctx)?;
 
         Ok(())
