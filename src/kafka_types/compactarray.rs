@@ -10,7 +10,7 @@ use crate::varint::{UnsignedVarInt, VarInt};
 // TODO: Impl array methods like iter() to make it easier to work with
 #[derive(Debug, PartialEq)]
 pub struct CompactArray<T> {
-    length: VarInt,
+    length: UnsignedVarInt,
     pub content: Vec<T>,
 }
 
@@ -25,7 +25,7 @@ where
     where
         Self: Sized,
     {
-        let length = <VarInt as DekuReader<'_, _>>::from_reader_with_ctx(reader, ())?;
+        let length = <UnsignedVarInt as DekuReader<'_, _>>::from_reader_with_ctx(reader, ())?;
         println!("Got a length of {length:?}");
         let limit = deku::ctx::Limit::new_count(max(length.0, 0) as usize);
 
@@ -56,7 +56,7 @@ where
 impl<T> CompactArray<T> {
     pub fn new() -> Self {
         Self {
-            length: VarInt(0),
+            length: UnsignedVarInt(0),
             content: vec![],
         }
     }
@@ -67,7 +67,7 @@ impl<T> Into<CompactArray<T>> for Vec<T> {
         CompactArray {
             // TODO: Impl into for (unsigned)varint
             //length: self.len().into(),
-            length: VarInt(self.len() as i64),
+            length: UnsignedVarInt(self.len() as u64),
             content: self,
         }
     }
