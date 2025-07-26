@@ -84,7 +84,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
     let mut topics: Vec<DescribeTopicPartitionsV0TopicArrayItem> = vec![];
 
     for t in cs {
-        let recordbatch = dumb_find_topic_by_name(&t).await.unwrap();
+        let recordbatch = dumb_find_topic_by_name(&t.name).await.unwrap();
 
         let mut partition_resps = vec![];
 
@@ -151,7 +151,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
 
             DescribeTopicPartitionsV0TopicArrayItem {
                 error_code: 0,
-                topic_name: t,
+                topic_name: t.name,
                 topic_id,
                 is_internal: false, // need to get this from topic record
                 partitions: partition_resps.into(),
@@ -162,7 +162,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
             println!("Error processing topic {t:?}");
             DescribeTopicPartitionsV0TopicArrayItem {
                 error_code: UNKNOWN_TOPIC_OR_PARTITION,
-                topic_name: t,
+                topic_name: t.name,
                 topic_id: [0x00; 16],
                 is_internal: false,
                 partitions: vec![].into(),
@@ -357,6 +357,7 @@ mod tests {
 
     #[test]
     fn multiple_topics() {
+        env_logger::init();
         let input = hex!("0000002d004b00006c449566000c6b61666b612d746573746572000404626172000462617a00047061780000000004ff00");
         let mut rdr = input.reader();
 

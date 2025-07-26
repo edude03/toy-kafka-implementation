@@ -51,10 +51,8 @@ pub struct ApiVersionReplySuccess {
 #[derive(Debug, DekuRead)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 pub struct TopicItem {
-    pub length: u8,
-    #[deku(count = "length")] // wrong, it's -1, it's a CS
-    pub name: Vec<u8>,
-    // _tag_buffer: u8,
+    pub name: CompactString,
+    _tag_buffer: u8,
 }
 
 #[derive(Debug, DekuRead)]
@@ -62,7 +60,7 @@ pub struct TopicItem {
 pub struct TopicArray {
     pub length: u8,
     #[deku(count = "length - 1")]
-    pub topics: Vec<CompactString>,
+    pub topics: Vec<TopicItem>,
 }
 
 #[derive(Debug, DekuRead)]

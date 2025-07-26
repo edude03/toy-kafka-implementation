@@ -1,6 +1,6 @@
 use deku::{DekuRead, DekuWrite};
 
-#[derive(PartialEq, Clone, Debug, DekuRead, DekuWrite)]
+#[derive(PartialEq, Clone, DekuRead, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 pub struct CompactString {
     length: u8,
@@ -17,6 +17,16 @@ impl CompactString {
             length,
             contents: bytes,
         }
+    }
+}
+
+impl std::fmt::Debug for CompactString {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CompactString")
+            .field("length", &self.length)
+            .field("contents", &self.contents)
+            .field("value", &String::from_utf8_lossy(&self.contents))
+            .finish()
     }
 }
 
