@@ -353,4 +353,28 @@ mod tests {
 
         println!("{:?}", request)
     }
+
+    #[test]
+    fn multiple_topics() {
+        let input = hex!("0000002d004b00006c449566000c6b61666b612d746573746572000404626172000462617a00047061780000000004ff00");
+        let mut rdr = input.reader();
+
+        let mut message_size = [0x0; 4];
+        rdr.read_exact(&mut message_size).unwrap();
+        println!("Message size is {}", u32::from_be_bytes(message_size));
+
+        let mut rdr_wrapper = deku::noseek::NoSeek::new(&mut rdr);
+
+        let header =
+            codecrafters_kafka::KafkaMessageHeaderV2::from_reader((&mut rdr_wrapper, 0)).unwrap();
+
+        println!("{:?}", header);
+
+        // Because we know its a DescribeTopic we'll cheat and read it as such
+        let request =
+            codecrafters_kafka::DescribeTopicPartitionsRequest::from_reader((&mut rdr_wrapper, 0))
+                .unwrap();
+
+        println!("{:?}", request)
+    }
 }

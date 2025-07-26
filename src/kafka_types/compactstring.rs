@@ -4,7 +4,7 @@ use deku::{DekuRead, DekuWrite};
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 pub struct CompactString {
     length: u8,
-    #[deku(count = "length - 1")]
+    #[deku(count = "length.saturating_sub(1)")]
     contents: Vec<u8>, // utf8
 }
 
