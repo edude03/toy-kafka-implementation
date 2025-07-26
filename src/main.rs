@@ -255,16 +255,12 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
                         buf.write_all(&b).await.unwrap();
                         buf.flush().await.unwrap();
 
-                        let message_size: u32 = buf.buffer().len() as u32;
+                        let message_size: u32 = out.len() as u32;
 
                         println!("message size is {message_size}");
 
                         writer.write_all(message_size.as_bytes()).await.unwrap();
-                        writer
-                            .write_all(&km.correlation_id.as_bytes())
-                            .await
-                            .unwrap();
-                        writer.write_all(&b).await.unwrap();
+                        writer.write_all(&out).await.unwrap();
                         writer.flush().await.unwrap();
                     }
                     Err(_) => {
