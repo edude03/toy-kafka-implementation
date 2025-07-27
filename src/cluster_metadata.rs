@@ -12,7 +12,7 @@ use tokio::{fs::File, io::AsyncReadExt};
 use crate::kafka_types::compactstring::CompactString;
 
 const BASE_LOG_PATH: &'static str = "/tmp/kraft-combined-logs";
-const CLUSTER_METADATA_PATH: &'static str = "/.__cluster_metadata-0/00000000000000000000.log";
+const CLUSTER_METADATA_PATH: &'static str = "/__cluster_metadata-0/00000000000000000000.log";
 
 fn compute_log_path(topic_name: &CompactString, partition_index: u32) -> PathBuf {
     // TODO: I don't know how the zeros are calculated, but in the test
@@ -34,8 +34,6 @@ impl OnDiskPartition {
         // HELP: Find a clean way to hydrate these without having to pass the path down
         // Into the request handler
         let path = compute_log_path(&topic_name, index);
-
-        println!("Opening {path:?} for log file");
 
         let records = read_metadata_file(path).await?;
         Ok(Self {
@@ -191,6 +189,8 @@ pub enum RecordValue {
 async fn read_metadata_file(path: PathBuf) -> Result<Vec<RecordBatch>, ()> {
     // Load up the cluster metadata
     // TODO: Make the path settable
+    println!("Opening {path:?} for log file");
+
     let mut metadata = File::open(path).await.unwrap();
 
     // Zerocopy is out the window anyway it seems :'(
