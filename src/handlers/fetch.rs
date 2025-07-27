@@ -223,6 +223,8 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
                     .flatten()
                     .collect::<Vec<_>>();
 
+                println!("{results:?}");
+
                 (topic, Ok::<_, ()>(Some(results)))
             } else {
                 (topic, Ok(None))
