@@ -174,7 +174,7 @@ pub async fn dumb_find_topic_by_name(
 pub async fn dumb_find_topic_by_uuid(target_topic_uuid: &UUID) -> Result<Option<RecordBatch>, ()> {
     let batches = read_metadata_file().await?;
 
-    // println!("batches: {batches:?}");
+    println!("batches: {batches:?}");
 
     let res = batches.into_iter().find(|rb| {
         rb.records.iter().any(|r| {
