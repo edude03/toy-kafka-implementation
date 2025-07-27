@@ -8,7 +8,7 @@
 
 set -e # Exit on failure
 
-# export RUST_LOG=trace
+export RUST_LOG=trace
 # export RUST_BACKTRACE=1
 
 exec /tmp/codecrafters-build-kafka-rust/release/codecrafters-kafka "$@"
