@@ -207,7 +207,10 @@ async fn read_metadata_file(path: PathBuf) -> Result<Vec<RecordBatch>, ()> {
             Ok((_, rb)) => {
                 batches.push(rb);
             }
-            Err(_) => break,
+            Err(e) => {
+                println!("Got a deku error {e:?}");
+                break;
+            }
         }
     }
 
