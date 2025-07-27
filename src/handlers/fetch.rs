@@ -180,7 +180,7 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
                     last_stable_offset: 0,
                     log_start_offset: 0,
                     aborted_transactions: CompactArray::new(),
-                    preferred_read_replica: 0,
+                    preferred_read_replica: 100,
                     records_len: (t.records.len() + 1) as u32,
                     records: t.records,
                     _tagged_fields: 0,
