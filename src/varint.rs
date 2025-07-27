@@ -63,29 +63,29 @@ impl Into<UnsignedVarInt> for VarInt {
     }
 }
 
-impl<'a> DekuReader<'a, ()> for VarInt {
+impl<'a> DekuReader<'a, deku::ctx::Endian> for VarInt {
     fn from_reader_with_ctx<R: no_std_io::Read + no_std_io::Seek>(
         reader: &mut Reader<R>,
-        ctx: (),
+        ctx: deku::ctx::Endian,
     ) -> Result<Self, DekuError>
     where
         Self: Sized,
     {
-        let val = UnsignedVarInt::from_reader_with_ctx(reader, ctx)?;
+        let val = UnsignedVarInt::from_reader_with_ctx(reader, ())?;
         Ok(val.into())
     }
 }
 
-impl<'a> DekuWriter for VarInt {
+impl<'a> DekuWriter<deku::ctx::Endian> for VarInt {
     #[doc = " Write type to bytes"]
     fn to_writer<W: no_std_io::Write + no_std_io::Seek>(
         &self,
         writer: &mut deku::writer::Writer<W>,
-        ctx: (),
+        ctx: deku::ctx::Endian,
     ) -> Result<(), DekuError> {
         // Sorry ownership system, I'm not doing this as zero copy anyway
         let val = UnsignedVarInt(zigzag_encode(self.0));
-        val.to_writer(writer, ctx)?;
+        val.to_writer(writer, ())?;
         Ok(())
     }
 }
@@ -153,6 +153,7 @@ mod tests {
     use super::*;
 
     #[derive(Debug, PartialEq, Eq, Clone, Copy, deku::DekuRead)]
+    #[deku(endian = "big")]
     struct TestStruct {
         version: u8,
         length: VarInt,

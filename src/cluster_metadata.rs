@@ -2,11 +2,11 @@ use std::io::BufReader;
 
 //use crate::kafka_types::uuid::UUID;
 use crate::{
-    kafka_types::uuid::UUID,
+    kafka_types::{compactarray::CompactArray, uuid::UUID},
     varint::{VarInt, VarIntCtx},
 };
 
-use deku::{DekuContainerRead, DekuRead};
+use deku::{no_std_io, DekuContainerRead, DekuRead, DekuWrite, DekuWriter};
 use tokio::{fs::File, io::AsyncReadExt};
 
 use crate::kafka_types::compactstring::CompactString;
@@ -30,21 +30,43 @@ pub struct RecordBatch {
     producer_id: u64,
     producer_epoch: u16,
     base_sequence: u32,
-    records_length: u32, // Normal length
-    #[deku(count = "records_length")]
-    pub records: Vec<Record>,
+    pub records: CompactArray<Record>,
 }
-#[derive(Debug, DekuRead)]
+
+impl DekuWriter<deku::ctx::Endian> for RecordBatch {
+    #[doc = " Write type to bytes"]
+    fn to_writer<W: no_std_io::Write + deku::no_std_io::Seek>(
+        &self,
+        writer: &mut deku::writer::Writer<W>,
+        ctx: deku::ctx::Endian,
+    ) -> Result<(), deku::DekuError> {
+        self.base_offset.to_writer(writer, ctx)?;
+        self.batch_length.to_writer(writer, ctx)?;
+        self.partition_leader_epoch.to_writer(writer, ctx)?;
+        self.magic_byte.to_writer(writer, ctx)?;
+        self.crc.to_writer(writer, ctx)?;
+        self.attributes.to_writer(writer, ctx)?;
+        self.last_offset_delta.to_writer(writer, ctx)?;
+        self.base_timestamp.to_writer(writer, ctx)?;
+        self.max_timestamp.to_writer(writer, ctx)?;
+        self.producer_id.to_writer(writer, ctx)?;
+        self.producer_epoch.to_writer(writer, ctx)?;
+        self.base_sequence.to_writer(writer, ctx)?;
+        self.records.to_writer(writer, ctx)?;
+
+        Ok(())
+    }
+}
+
+#[derive(Debug, DekuRead, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 pub struct Record {
-    length: VarIntCtx,
+    length: VarInt,
     attributes: u8,
-    timestamp_delta: VarIntCtx,
-    offset_delta: VarIntCtx,
-    key_length: VarIntCtx,
-    #[deku(count = "if key_length.0 > 0 { key_length.0 as usize } else { 0 }")]
-    key: Vec<u8>,
-    value_length: VarIntCtx,
+    timestamp_delta: VarInt,
+    offset_delta: VarInt,
+    key: CompactString,
+    value_length: VarInt,
 
     // Hack, read in frame_version and t since all records seem to have them
     // That way we can extract t, and automatically have Value be the correct type
@@ -57,7 +79,7 @@ pub struct Record {
 
     headers_array_count: u8,
 }
-#[derive(Debug, DekuRead)]
+#[derive(Debug, DekuRead, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian, t: u8", id = "t")]
 pub enum RecordValue {
     #[deku(id = "0x0c")]
@@ -134,7 +156,7 @@ pub async fn dumb_find_topic_by_name(
     let batches = read_metadata_file().await?;
 
     let res = batches.into_iter().find(|rb| {
-        rb.records.iter().any(|r| {
+        rb.records.content.iter().any(|r| {
             if let RecordValue::TopicRecord { topic_name, .. } = &r.value {
                 *topic_name == *target_topic_name
             } else {
@@ -151,7 +173,7 @@ pub async fn dumb_find_topic_by_uuid(target_topic_uuid: &UUID) -> Result<Option<
     let batches = read_metadata_file().await?;
 
     let res = batches.into_iter().find(|rb| {
-        rb.records.iter().any(|r| {
+        rb.records.content.iter().any(|r| {
             if let RecordValue::TopicRecord { topic_id, .. } = &r.value {
                 *topic_id == *target_topic_uuid
             } else {

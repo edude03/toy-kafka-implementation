@@ -122,7 +122,7 @@ struct PartitionResponse {
     log_start_offset: i64,
     aborted_transactions: CompactArray<AbortedTransaction>,
     preferred_read_replica: i32,
-    records: CompactArray<u8>,
+    records: CompactArray<RecordBatch>,
     _tagged_fields: u8,
 }
 
