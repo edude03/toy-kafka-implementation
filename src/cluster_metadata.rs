@@ -22,7 +22,7 @@ pub struct RecordBatch {
     batch_length: u32,
     partition_leader_epoch: u32,
     magic_byte: u8,
-    crc: u32,
+    crc: i32,
     attributes: u16,
     last_offset_delta: u32,
     base_timestamp: u64,
