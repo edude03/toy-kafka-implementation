@@ -122,7 +122,9 @@ struct PartitionResponse {
     log_start_offset: i64,
     aborted_transactions: CompactArray<AbortedTransaction>,
     preferred_read_replica: i32,
-    records: CompactArray<RecordBatch>,
+    records_len: u32,
+    #[deku(count = "records_len")]
+    records: Vec<crate::cluster_metadata::Record>, //CompactArray<RecordBatch>,
     _tagged_fields: u8,
 }
 
@@ -179,7 +181,8 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
                     log_start_offset: 0,
                     aborted_transactions: CompactArray::new(),
                     preferred_read_replica: 0,
-                    records: CompactArray::new(), // TODO Compact Records
+                    records_len: t.records.len() as u32,
+                    records: t.records,
                     _tagged_fields: 0,
                 }]
                 .into(),
@@ -195,7 +198,8 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
                     log_start_offset: 0,
                     aborted_transactions: CompactArray::new(),
                     preferred_read_replica: 0,
-                    records: CompactArray::new(), // TODO Compact Records
+                    records_len: 0,
+                    records: vec![], //CompactArray::new(), // TODO Compact Records
                     _tagged_fields: 0,
                 }]
                 .into(),
