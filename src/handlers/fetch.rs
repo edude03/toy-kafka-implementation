@@ -4,6 +4,7 @@ use futures::StreamExt;
 use crate::{
     cluster_metadata::RecordBatch,
     kafka_types::{compactarray::CompactArray, compactstring::CompactString, uuid::UUID},
+    varint::VarInt,
 };
 
 // https://kafka.apache.org/protocol.html#The_Messages_Fetch
@@ -122,7 +123,7 @@ struct PartitionResponse {
     log_start_offset: i64,
     aborted_transactions: CompactArray<AbortedTransaction>,
     preferred_read_replica: i32,
-    records_len: u32,
+    records_len: VarInt,
     #[deku(count = "records_len")]
     records: Vec<crate::cluster_metadata::Record>, //CompactArray<RecordBatch>,
     _tagged_fields: u8,
@@ -181,7 +182,7 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
                     log_start_offset: 0,
                     aborted_transactions: CompactArray::new(),
                     preferred_read_replica: 100,
-                    records_len: (t.records.len() + 1) as u32,
+                    records_len: VarInt((t.records.len() + 1) as i64),
                     records: t.records,
                     _tagged_fields: 0,
                 }]
@@ -198,7 +199,7 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
                     log_start_offset: 0,
                     aborted_transactions: CompactArray::new(),
                     preferred_read_replica: 0,
-                    records_len: 0,
+                    records_len: VarInt(0),
                     records: vec![], //CompactArray::new(), // TODO Compact Records
                     _tagged_fields: 0,
                 }]
