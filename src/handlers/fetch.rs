@@ -213,7 +213,10 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
                 let t = topic.partitions.content.iter().map(|p| async {
                     let topic_name = topic_name.clone();
 
-                    fetch_partition(p.partition as u32, topic_name).await
+                    let res = fetch_partition(p.partition as u32, topic_name).await;
+
+                    println!("Got res! {res:?}");
+                    res
                 });
 
                 let results = join_all(t)
