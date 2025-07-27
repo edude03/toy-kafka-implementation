@@ -104,7 +104,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
             let mut partition_count = 0;
             let mut topic_id = UUID([0x0u8; 16]);
 
-            for (count, r) in rb.records.content.iter().enumerate() {
+            for (count, r) in rb.records.iter().enumerate() {
                 let out = match &r.value {
                     RecordValue::TopicRecord {
                         version,

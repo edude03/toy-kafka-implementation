@@ -30,7 +30,9 @@ pub struct RecordBatch {
     producer_id: u64,
     producer_epoch: u16,
     base_sequence: u32,
-    pub records: CompactArray<Record>,
+    record_len: u32, // TODO, this could be a compactarray if the size becomes generic
+    #[deku(count = "record_len")]
+    pub records: Vec<Record>, //pub records: CompactArray<Record>,
 }
 
 impl DekuWriter<deku::ctx::Endian> for RecordBatch {
@@ -156,7 +158,7 @@ pub async fn dumb_find_topic_by_name(
     let batches = read_metadata_file().await?;
 
     let res = batches.into_iter().find(|rb| {
-        rb.records.content.iter().any(|r| {
+        rb.records.iter().any(|r| {
             if let RecordValue::TopicRecord { topic_name, .. } = &r.value {
                 *topic_name == *target_topic_name
             } else {
@@ -172,10 +174,10 @@ pub async fn dumb_find_topic_by_name(
 pub async fn dumb_find_topic_by_uuid(target_topic_uuid: &UUID) -> Result<Option<RecordBatch>, ()> {
     let batches = read_metadata_file().await?;
 
-    println!("batches: {batches:?}");
+    // println!("batches: {batches:?}");
 
     let res = batches.into_iter().find(|rb| {
-        rb.records.content.iter().any(|r| {
+        rb.records.iter().any(|r| {
             if let RecordValue::TopicRecord { topic_id, .. } = &r.value {
                 println!("current topic_id, {topic_id:?} target {target_topic_uuid:?}");
                 *topic_id == *target_topic_uuid
