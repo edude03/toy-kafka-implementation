@@ -175,6 +175,7 @@ pub async fn dumb_find_topic_by_uuid(target_topic_uuid: &UUID) -> Result<Option<
     let res = batches.into_iter().find(|rb| {
         rb.records.content.iter().any(|r| {
             if let RecordValue::TopicRecord { topic_id, .. } = &r.value {
+                println!("current topic_id, {topic_id:?} target {target_topic_uuid:?}");
                 *topic_id == *target_topic_uuid
             } else {
                 false
