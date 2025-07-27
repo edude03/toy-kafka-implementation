@@ -35,6 +35,8 @@ impl OnDiskPartition {
         // Into the request handler
         let path = compute_log_path(&topic_name, index);
 
+        println!("Opening {path:?} for log file");
+
         let records = read_metadata_file(path).await?;
         Ok(Self {
             index,
