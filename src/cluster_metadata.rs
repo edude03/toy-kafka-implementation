@@ -239,7 +239,8 @@ pub async fn dumb_find_topic_metadata_by_name(
 // That way, we could also have small functions - split the reading, finding and computing of the path to some
 // higher function that knows _which_ metadata is needed for the current task
 pub async fn dumb_find_topic_by_uuid(target_topic_uuid: &UUID) -> Result<Option<RecordBatch>, ()> {
-    let batches = read_metadata_file(CLUSTER_METADATA_PATH.into()).await?;
+    let batches =
+        read_metadata_file(format!("{BASE_LOG_PATH}/{CLUSTER_METADATA_PATH}").into()).await?;
 
     println!("batches: {batches:#?}");
 
