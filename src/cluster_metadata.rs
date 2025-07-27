@@ -12,7 +12,7 @@ use tokio::{fs::File, io::AsyncReadExt};
 use crate::kafka_types::compactstring::CompactString;
 
 const BASE_LOG_PATH: &'static str = "/tmp/kraft-combined-logs";
-const CLUSTER_METADATA_PATH: &'static str = "/__cluster_metadata-0/00000000000000000000.log";
+const CLUSTER_METADATA_PATH: &'static str = "__cluster_metadata-0/00000000000000000000.log";
 
 fn compute_log_path(topic_name: &CompactString, partition_index: u32) -> PathBuf {
     // TODO: I don't know how the zeros are calculated, but in the test
