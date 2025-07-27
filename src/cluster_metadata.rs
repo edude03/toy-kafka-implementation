@@ -1,4 +1,4 @@
-use std::{io::BufReader, path::PathBuf};
+use std::{io::BufReader, path::PathBuf, str::FromStr};
 
 //use crate::kafka_types::uuid::UUID;
 use crate::{
@@ -33,7 +33,8 @@ impl OnDiskPartition {
         // TODO:
         // HELP: Find a clean way to hydrate these without having to pass the path down
         // Into the request handler
-        let path = compute_log_path(&topic_name, index);
+        let prefix = PathBuf::from_str(&BASE_LOG_PATH).unwrap();
+        let path = prefix.join(compute_log_path(&topic_name, index));
 
         let records = read_metadata_file(path).await?;
         Ok(Self {
