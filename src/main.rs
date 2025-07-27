@@ -1,4 +1,4 @@
-use codecrafters_kafka::cluster_metadata::{dumb_find_topic_by_name, RecordValue};
+use codecrafters_kafka::cluster_metadata::{dumb_find_topic_metadata_by_name, RecordValue};
 use codecrafters_kafka::kafka_types::compactstring::CompactString;
 use codecrafters_kafka::kafka_types::uuid::UUID;
 use codecrafters_kafka::{
@@ -95,7 +95,7 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
     let mut topics: Vec<DescribeTopicPartitionsV0TopicArrayItem> = vec![];
 
     for t in cs {
-        let recordbatch = dumb_find_topic_by_name(&t.name).await.unwrap();
+        let recordbatch = dumb_find_topic_metadata_by_name(&t.name).await.unwrap();
 
         let mut partition_resps = vec![];
 
@@ -131,8 +131,8 @@ async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result
                         leader_id,
                         leader_epoch,
                         partition_epoch,
-                        directories_length,
-                        directories,
+                        dictionary_length,
+                        dictionary,
                         tagged_field_count,
                     } => Some(PartitionResponse {
                         error_code: 0,

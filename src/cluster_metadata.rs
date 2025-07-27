@@ -1,4 +1,4 @@
-use std::io::BufReader;
+use std::{io::BufReader, path::PathBuf};
 
 //use crate::kafka_types::uuid::UUID;
 use crate::{
@@ -11,8 +11,67 @@ use tokio::{fs::File, io::AsyncReadExt};
 
 use crate::kafka_types::compactstring::CompactString;
 
-const CLUSTER_METADATA_PATH: &'static str =
-    "/tmp/kraft-combined-logs/__cluster_metadata-0/00000000000000000000.log";
+const BASE_LOG_PATH: &'static str = "/tmp/kraft-combined-logs";
+const CLUSTER_METADATA_PATH: &'static str = "/.__cluster_metadata-0/00000000000000000000.log";
+
+fn compute_log_path(topic_name: &CompactString, partition_index: u32) -> PathBuf {
+    // TODO: I don't know how the zeros are calculated, but in the test
+    // case it's always zero
+    format!("{topic_name}-{partition_index}/00000000000000000000.log").into()
+}
+
+// TODO: Rename this struct and the module it's in. It's not really cluster metadata but more like kafka log files
+pub struct OnDiskPartition {
+    index: u32,
+    topic_name: CompactString, // Shouldn't let KafkaTypes leak in here ideally
+    pub records: Vec<RecordBatch>,
+}
+
+impl OnDiskPartition {
+    pub async fn new(index: u32, topic_name: CompactString) -> Result<Self, ()> {
+        // HACK: For the tests the path is hardcoded essentially
+        // TODO:
+        // HELP: Find a clean way to hydrate these without having to pass the path down
+        // Into the request handler
+        let path = compute_log_path(&topic_name, index);
+
+        let records = read_metadata_file(path).await?;
+        Ok(Self {
+            index,
+            topic_name,
+            records,
+        })
+    }
+}
+
+// // Dumb because still badly designed :sweatsmile: as mentioned in other comments this needs
+// // to be rewritten in more of a state machine sauga style that takes the progression of information into account
+// pub async fn get_topic_records_by_name(
+//     topic_name: &CompactString,
+//     // I'm usually again Option<Vec, but at least for now I'd like to reuse this method to know if a topic exists or not -
+//     // Yes, that could also be expressed via the error type, but philosophically, its not an error if it doesn't exist
+// ) -> Result<Option<Vec<RecordBatch>>, ()> {
+//     let metadata = dumb_find_topic_metadata_by_name(topic_name).await?;
+
+//     // If it's none we can return the original value. Hurray FP
+//     // We're relying here on the caller only wanting the first partition, again, need to come up with a better design for this part specifically
+//     let partition_record = metadata.map(|r| {
+//         let res = r
+//             .records
+//             .iter()
+//             .find_map(|r| { if matches!(r.value, RecordValue::PartitionRecord) { Some(r.value)}});
+//     ));
+
+//     // match res {
+//     //     Some(RecordValue)
+//     // }
+
+//     // I realized after writing this, if I'm going to be lazy might as well go all the way and hardcode the partition id instead of looking at the metadata,
+//     // since I was
+//     let p = OnDiskPartition::new(0, topic_name)
+
+//     Ok(None)
+// }
 
 // https://kafka.apache.org/documentation/#recordbatch
 #[derive(Debug, DekuRead)]
@@ -31,6 +90,7 @@ pub struct RecordBatch {
     producer_epoch: u16,
     base_sequence: u32,
     record_len: u32, // TODO, this could be a compactarray if the size becomes generic
+    // TODO: Figure out if the records are always in the same order on disk so we can atleast seperate partition records from topic records
     #[deku(count = "record_len")]
     pub records: Vec<Record>, //pub records: CompactArray<Record>,
 }
@@ -118,18 +178,18 @@ pub enum RecordValue {
         leader_id: i32,
         leader_epoch: i32,
         partition_epoch: i32,
-        directories_length: u8,
-        #[deku(count = "directories_length.saturating_sub(1)")]
-        directories: Vec<[u8; 16]>,
+        dictionary_length: u8,
+        #[deku(count = "dictionary_length.saturating_sub(1)")]
+        dictionary: Vec<[u8; 16]>,
         tagged_field_count: u8,
     },
 }
 
 // Gets called everytime you read from the metadata, which is dumb
-async fn read_metadata_file() -> Result<Vec<RecordBatch>, ()> {
+async fn read_metadata_file(path: PathBuf) -> Result<Vec<RecordBatch>, ()> {
     // Load up the cluster metadata
     // TODO: Make the path settable
-    let mut metadata = File::open(CLUSTER_METADATA_PATH).await.unwrap();
+    let mut metadata = File::open(path).await.unwrap();
 
     // Zerocopy is out the window anyway it seems :'(
     // How this should probably work is it should yield a stream of futures of recordbatch, such that the underlying
@@ -152,10 +212,11 @@ async fn read_metadata_file() -> Result<Vec<RecordBatch>, ()> {
 }
 
 // Called dumb because I haven't even started writing it and I know it's not designed properly
-pub async fn dumb_find_topic_by_name(
+pub async fn dumb_find_topic_metadata_by_name(
     target_topic_name: &CompactString,
 ) -> Result<Option<RecordBatch>, ()> {
-    let batches = read_metadata_file().await?;
+    let batches =
+        read_metadata_file(format!("{BASE_LOG_PATH}/{CLUSTER_METADATA_PATH}").into()).await?;
 
     let res = batches.into_iter().find(|rb| {
         rb.records.iter().any(|r| {
@@ -171,8 +232,12 @@ pub async fn dumb_find_topic_by_name(
 }
 
 // Called dumb because it's implemented just like the _by_name version that sucks
+// one improvement would be to make it functional -> move the reading of metadata out of here
+// and maybe impl it on the metadata itsself so that the finding can be done outside too.
+// That way, we could also have small functions - split the reading, finding and computing of the path to some
+// higher function that knows _which_ metadata is needed for the current task
 pub async fn dumb_find_topic_by_uuid(target_topic_uuid: &UUID) -> Result<Option<RecordBatch>, ()> {
-    let batches = read_metadata_file().await?;
+    let batches = read_metadata_file(CLUSTER_METADATA_PATH.into()).await?;
 
     println!("batches: {batches:#?}");
 

@@ -1,8 +1,10 @@
+use std::panic::resume_unwind;
+
 use deku::{DekuContainerWrite, DekuRead, DekuWrite};
-use futures::StreamExt;
+use futures::{future::join_all, StreamExt};
 
 use crate::{
-    cluster_metadata::RecordBatch,
+    cluster_metadata::{self, OnDiskPartition, RecordBatch, RecordValue},
     kafka_types::{compactarray::CompactArray, compactstring::CompactString, uuid::UUID},
     varint::VarInt,
 };
@@ -52,7 +54,7 @@ pub struct FetchRequest {
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 struct Topic {
     topic_id: UUID,
-    partitions: CompactArray<Partition>,
+    pub partitions: CompactArray<Partition>,
     _tagged_fields: u8,
 }
 
@@ -154,8 +156,44 @@ struct AbortedTransaction {
     _tagged_fields: u8,
 }
 
-pub async fn find_topic(topic_id: &UUID) -> Result<Option<RecordBatch>, ()> {
-    crate::cluster_metadata::dumb_find_topic_by_uuid(topic_id).await
+// In a request we get a topic_id and an array of partitions, the code historically made
+// the assumption there was only 1 partition. For the test cases I believe that'll always be the case
+// However, it actually makes the IO code way more complicated. So the idea is, impl find on partition
+// so that the logic for getting the partition from disk and searching for it can be separated, then we can
+// map partition => (partition_id, RecordBatch)
+// Not sure if this is how it _should_ work but I'm trying it out
+async fn find_in_partition(
+    partition_index: u32,
+    topic_name: CompactString,
+) -> Result<Vec<RecordBatch>, ()> {
+    todo!()
+}
+
+// TODO:
+// Should be result, but there isn't really extra type into in it not existing - ie, nothing we can tell kafka other than
+// Anyway, this function takes the UUID from the request and finds the name, which is important because unfortunately kafka
+// stores the log files in a directory named after the topic
+async fn topic_id_to_name(topic_id: UUID) -> Option<CompactString> {
+    let result = cluster_metadata::dumb_find_topic_by_uuid(&topic_id).await;
+
+    // HACK: rust and enum extracting is kind of annoying
+    if let Ok(Some(result)) = result {
+        result.records.into_iter().find_map(|r| {
+            if let RecordValue::TopicRecord { topic_name, .. } = r.value {
+                Some(topic_name)
+            } else {
+                None
+            }
+        })
+    } else {
+        None
+    }
+}
+
+async fn fetch_partition(index: u32, topic_name: CompactString) -> Result<Vec<RecordBatch>, ()> {
+    OnDiskPartition::new(index, topic_name)
+        .await
+        .map(|p| p.records)
 }
 
 pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
@@ -164,33 +202,57 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
     let s = futures::stream::iter(r.topics.content);
 
     let responses = s
-        .then(|t| {
-            let t = t.topic_id;
-            async move {
-                let result = find_topic(&t).await;
-                (t, result)
-            }
+        .then(|t| async move {
+            let topic_id = t.topic_id.clone();
+
+            (t, topic_id_to_name(topic_id).await)
         })
-        .map(|(id, result)| match result {
+        .then(|(topic, result)| async move {
+            // Assuming we found the topic in the metadata, we can extract the metadata for each requested partition
+            if let Some(topic_name) = result {
+                let t = topic.partitions.content.iter().map(|p| async {
+                    let topic_name = topic_name.clone();
+
+                    fetch_partition(p.partition as u32, topic_name).await
+                });
+
+                let results = join_all(t)
+                    .await
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .collect::<Vec<_>>();
+
+                (topic, Ok::<_, ()>(Some(results)))
+            } else {
+                (topic, Ok(None))
+            }
+
+            // with the cluster metadata, find the topics partition on disk
+        })
+        .map(|(topic, result)| match result {
             Ok(Some(t)) => Response {
-                topic_id: id,
-                partitions: vec![PartitionResponse {
-                    partition_index: 0,
-                    error_code: 0,
-                    high_watermark: 0,
-                    last_stable_offset: 0,
-                    log_start_offset: 0,
-                    aborted_transactions: CompactArray::new(),
-                    preferred_read_replica: 100,
-                    records_len: VarInt((t.records.len() + 1) as i64),
-                    records: t.records,
-                    _tagged_fields: 0,
-                }]
-                .into(),
+                topic_id: topic.topic_id,
+                partitions: t
+                    .into_iter()
+                    .map(|t| PartitionResponse {
+                        partition_index: 0,
+                        error_code: 0,
+                        high_watermark: 0,
+                        last_stable_offset: 0,
+                        log_start_offset: 0,
+                        aborted_transactions: CompactArray::new(),
+                        preferred_read_replica: 100,
+                        records_len: VarInt((t.records.len() + 1) as i64),
+                        records: t.records,
+                        _tagged_fields: 0,
+                    })
+                    .collect::<Vec<PartitionResponse>>()
+                    .into(),
                 _tagged_fields: 0,
             },
             Ok(None) => Response {
-                topic_id: id,
+                topic_id: topic.topic_id,
                 partitions: vec![PartitionResponse {
                     partition_index: 0,
                     error_code: UNKNOWN_TOPIC,

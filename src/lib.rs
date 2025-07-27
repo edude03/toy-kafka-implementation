@@ -284,6 +284,9 @@ mod tests {
             padding: 0,
         };
 
+        // HACK: Magic numbers since I didn't implement ops as a type
+        // And they're not checked anyway
+        // TODO: Fix AuthorizedOperations => bit conversion
         let ops = u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]);
 
         let body = DescribeTopicPartitionsResponseBody {

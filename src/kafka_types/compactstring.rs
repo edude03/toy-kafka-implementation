@@ -1,3 +1,5 @@
+use std::path::Display;
+
 use deku::{DekuRead, DekuWrite};
 
 #[derive(PartialEq, Clone, DekuRead, DekuWrite)]
@@ -17,6 +19,12 @@ impl CompactString {
             length,
             contents: bytes,
         }
+    }
+}
+
+impl std::fmt::Display for CompactString {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&String::from_utf8_lossy(&self.contents))
     }
 }
 
