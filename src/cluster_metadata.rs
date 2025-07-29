@@ -86,7 +86,7 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         let mut buf = Writer::new(&mut c);
 
         // The CRC is all the fields below CRC apparently?
-        self.crc.to_writer(writer, ctx)?;
+        //self.crc.to_writer(writer, ctx)?;
         self.attributes.to_writer(&mut buf, ctx)?;
         self.last_offset_delta.to_writer(&mut buf, ctx)?;
         self.base_timestamp.to_writer(&mut buf, ctx)?;
