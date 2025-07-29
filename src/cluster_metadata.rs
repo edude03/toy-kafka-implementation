@@ -3,7 +3,11 @@ use std::{io::BufReader, path::PathBuf, str::FromStr};
 //use crate::kafka_types::uuid::UUID;
 use crate::kafka_types::{uuid::UUID, varint::VarInt};
 
-use deku::{no_std_io, DekuContainerRead, DekuRead, DekuReader, DekuWrite, DekuWriter};
+use crc32c::crc32c;
+use deku::{
+    deku_derive, no_std_io, writer::Writer, DekuContainerRead, DekuRead, DekuReader, DekuWrite,
+    DekuWriter,
+};
 use tokio::{fs::File, io::AsyncReadExt};
 use tracing::{debug, trace};
 use zerocopy::IntoBytes;
@@ -44,37 +48,8 @@ impl OnDiskPartition {
     }
 }
 
-// // Dumb because still badly designed :sweatsmile: as mentioned in other comments this needs
-// // to be rewritten in more of a state machine sauga style that takes the progression of information into account
-// pub async fn get_topic_records_by_name(
-//     topic_name: &CompactString,
-//     // I'm usually again Option<Vec, but at least for now I'd like to reuse this method to know if a topic exists or not -
-//     // Yes, that could also be expressed via the error type, but philosophically, its not an error if it doesn't exist
-// ) -> Result<Option<Vec<RecordBatch>>, ()> {
-//     let metadata = dumb_find_topic_metadata_by_name(topic_name).await?;
-
-//     // If it's none we can return the original value. Hurray FP
-//     // We're relying here on the caller only wanting the first partition, again, need to come up with a better design for this part specifically
-//     let partition_record = metadata.map(|r| {
-//         let res = r
-//             .records
-//             .iter()
-//             .find_map(|r| { if matches!(r.value, RecordValue::PartitionRecord) { Some(r.value)}});
-//     ));
-
-//     // match res {
-//     //     Some(RecordValue)
-//     // }
-
-//     // I realized after writing this, if I'm going to be lazy might as well go all the way and hardcode the partition id instead of looking at the metadata,
-//     // since I was
-//     let p = OnDiskPartition::new(0, topic_name)
-
-//     Ok(None)
-// }
-
 // https://kafka.apache.org/documentation/#recordbatch
-#[derive(Debug, DekuRead)]
+#[derive(Debug, DekuRead, DekuWrite)]
 #[deku(endian = "big")]
 pub struct RecordBatch {
     base_offset: u64,
@@ -106,25 +81,29 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         self.batch_length.to_writer(writer, ctx)?;
         self.partition_leader_epoch.to_writer(writer, ctx)?;
         self.magic_byte.to_writer(writer, ctx)?;
-        self.crc.to_writer(writer, ctx)?;
-        self.attributes.to_writer(writer, ctx)?;
-        self.last_offset_delta.to_writer(writer, ctx)?;
-        self.base_timestamp.to_writer(writer, ctx)?;
-        self.max_timestamp.to_writer(writer, ctx)?;
-        self.producer_id.to_writer(writer, ctx)?;
-        self.producer_epoch.to_writer(writer, ctx)?;
-        self.base_sequence.to_writer(writer, ctx)?;
-        self.records.to_writer(writer, ctx)?;
 
+        let mut c = std::io::Cursor::new(vec![]);
+        let mut buf = Writer::new(&mut c);
+
+        // The CRC is all the fields below CRC apparently?
+        self.crc.to_writer(writer, ctx)?;
+        self.attributes.to_writer(&mut buf, ctx)?;
+        self.last_offset_delta.to_writer(&mut buf, ctx)?;
+        self.base_timestamp.to_writer(&mut buf, ctx)?;
+        self.max_timestamp.to_writer(&mut buf, ctx)?;
+        self.producer_id.to_writer(&mut buf, ctx)?;
+        self.producer_epoch.to_writer(&mut buf, ctx)?;
+        self.base_sequence.to_writer(&mut buf, ctx)?;
+        self.records.to_writer(&mut buf, ctx)?;
+
+        let lol = c.into_inner();
+        let crc = crc32c(&lol);
+
+        crc.to_writer(writer, ctx)?;
+        lol.to_writer(writer, ctx)?;
         Ok(())
     }
 }
-
-// - .base_offset (4611686018447591525)
-// remote: [tester::#EG2] [Decoder]         - .batch_length (1819045664)
-// remote: [tester::#EG2] [Decoder]         - .partition_leader_epoch (1382381157)
-// remote: [tester::#EG2] [Decoder]         - .magic_byte (114)
-// remote: [tester::#EG2] [Decoder]         - .crc (1936007237)
 
 #[derive(Debug, DekuRead, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
