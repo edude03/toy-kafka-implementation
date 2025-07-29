@@ -60,9 +60,9 @@ pub struct RecordBatch {
     last_offset_delta: u32,
     base_timestamp: u64,
     max_timestamp: u64,
-    producer_id: u64,
-    producer_epoch: u16,
-    base_sequence: u32,
+    producer_id: i64,
+    producer_epoch: i16,
+    base_sequence: i32,
     record_len: u32, // TODO, this could be a compactarray if the size becomes generic
     // TODO: Figure out if the records are always in the same order on disk so we can atleast seperate partition records from topic records
     #[deku(count = "record_len")]
