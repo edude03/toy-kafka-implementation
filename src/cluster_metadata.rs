@@ -55,7 +55,7 @@ pub struct RecordBatch {
     batch_length: u32,
     partition_leader_epoch: u32,
     magic_byte: u8,
-    crc: i32,
+    crc: u32,
     attributes: u16,
     last_offset_delta: u32,
     base_timestamp: u64,
@@ -70,7 +70,6 @@ pub struct RecordBatch {
 }
 
 impl DekuWriter<deku::ctx::Endian> for RecordBatch {
-    #[doc = " Write type to bytes"]
     fn to_writer<W: no_std_io::Write + deku::no_std_io::Seek>(
         &self,
         writer: &mut deku::writer::Writer<W>,
