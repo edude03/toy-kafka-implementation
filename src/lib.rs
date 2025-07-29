@@ -1,9 +1,7 @@
-pub mod varint;
 use deku::prelude::*;
 
 use crate::{
-    kafka_types::{compactarray::CompactArray, uuid::UUID},
-    varint::VarInt,
+    kafka_types::{compactarray::CompactArray, uuid::UUID, varint::VarInt},
 };
 
 pub mod cluster_metadata;

@@ -5,7 +5,7 @@ use std::{
 
 use deku::{ctx::Endian, no_std_io, writer::Writer, DekuError, DekuReader, DekuWriter};
 
-use crate::varint::{UnsignedVarInt, VarInt};
+use crate::kafka_types::varint::{UnsignedVarInt, VarInt};
 
 // TODO: Impl array methods like iter() to make it easier to work with
 #[derive(Debug, PartialEq)]

@@ -1,19 +1,13 @@
-use codecrafters_kafka::cluster_metadata::{dumb_find_topic_metadata_by_name, RecordValue};
-use codecrafters_kafka::kafka_types::compactstring::CompactString;
-use codecrafters_kafka::kafka_types::uuid::UUID;
-use codecrafters_kafka::{
-    handlers, ApiVersionItem, ApiVersionReplySuccess, BrokerIdArray,
-    DescribeTopicPartitionsRequest, DescribeTopicPartitionsResponseBody,
-    DescribeTopicPartitionsV0TopicArray, DescribeTopicPartitionsV0TopicArrayItem,
-    PartitionResponse, UNKNOWN_TOPIC_OR_PARTITION,
-};
+use codecrafters_kafka::handlers;
+use codecrafters_kafka::handlers::describe_api_versions::describe_api_versions;
+use codecrafters_kafka::handlers::describe_topics_partitions::describe_topics_partitions;
 use codecrafters_kafka::{ApiVersionRequestBody, DescribeTopicPartitionsResponseHeader};
 use deku::{DekuContainerRead, DekuContainerWrite};
-use futures::{stream, StreamExt};
-use std::ops::Add;
 use tokio::io::BufWriter;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use tracing::{debug, info};
+use tracing_subscriber;
 
 // TODO: Refactor to use Deku consistently
 use zerocopy::big_endian::*;
@@ -36,168 +30,13 @@ struct KafkaMessageHeader {
 }
 
 // Should be able to reuse these in the deku variants
-const API_VERSION_REQUEST: u16 = 18; // V4, todo fill out with the rest of consts
-const DESCRIBE_TOPIC_PARTITIONS: u16 = 75;
-const FETCH: u16 = 1;
+pub const API_VERSION_REQUEST: u16 = 18; // V4, todo fill out with the rest of consts
+pub const DESCRIBE_TOPIC_PARTITIONS: u16 = 75;
+pub const FETCH: u16 = 1;
 
 const HEADER_SIZE: u32 = size_of::<KafkaMessageHeader>() as u32 - 4;
 
-fn describe_api_versions(api_request_version: &u16) -> Result<Vec<u8>, u8> {
-    match api_request_version {
-        4 => {
-            let items = vec![
-                ApiVersionItem {
-                    api_key: API_VERSION_REQUEST,
-                    min_version: 0 as u16,
-                    max_version: 4 as u16,
-                    tag_buffer: 0,
-                },
-                ApiVersionItem {
-                    api_key: DESCRIBE_TOPIC_PARTITIONS,
-                    min_version: 0 as u16,
-                    max_version: 4 as u16,
-                    tag_buffer: 0,
-                },
-                ApiVersionItem {
-                    api_key: FETCH,
-                    min_version: 0,
-                    max_version: 16,
-                    tag_buffer: 0,
-                },
-            ];
-
-            let item_count: u8 = items.len().try_into().unwrap();
-            let item_count = item_count.add(1);
-
-            let r = ApiVersionReplySuccess {
-                items: items,
-                array_length: item_count,
-                throttle_time: 0,
-                tag_buffer: 0,
-            };
-
-            let out: Vec<u8> = r.try_into().unwrap();
-            Ok(out)
-        }
-        _ => Err(35),
-    }
-}
-
 // fn determine_eligible_leader_replicas(partition: RecordValue) -> Result<Vec<i32>, ()> {}
-
-// We essentially need a map of Topic Name => (TopicRecord, PartitionRecords)
-
-async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result<Vec<u8>, u8> {
-    // for each topic_id in the input, map it to a response, error response if it can't be found, otherwise into<Response> otherwise
-    let cs = r.topics.topics;
-
-    // TODO: Revert this to a stream once I get the refs right
-    let mut topics: Vec<DescribeTopicPartitionsV0TopicArrayItem> = vec![];
-
-    for t in cs {
-        let recordbatch = dumb_find_topic_metadata_by_name(&t.name).await.unwrap();
-
-        let mut partition_resps = vec![];
-
-        let res = if let Some(rb) = recordbatch {
-            // Hella hacks
-            let mut partition_count = 0;
-            let mut topic_id = UUID([0x0u8; 16]);
-
-            for (count, r) in rb.records.iter().enumerate() {
-                let out = match &r.value {
-                    RecordValue::TopicRecord {
-                        version,
-                        topic_name,
-                        topic_id: in_topic,
-                        tagged_field_count,
-                    } => {
-                        topic_id = in_topic.clone();
-
-                        None
-                    }
-                    RecordValue::PartitionRecord {
-                        version,
-                        partition_id,
-                        topic_id,
-                        replica_length,
-                        replicas,
-                        in_sync_replica_length,
-                        in_sync_replicas,
-                        removing_replica_length,
-                        removing_replicas,
-                        adding_replica_length,
-                        adding_replicas,
-                        leader_id,
-                        leader_epoch,
-                        partition_epoch,
-                        dictionary_length,
-                        dictionary,
-                        tagged_field_count,
-                    } => Some(PartitionResponse {
-                        error_code: 0,
-                        partition_index: {
-                            let cur = partition_count;
-                            partition_count = partition_count.add(1);
-                            cur
-                        },
-                        leader_id: *leader_id,
-                        leader_epoch: *leader_epoch,
-                        replica_nodes: BrokerIdArray::new(vec![]),
-                        is_r_nodes: BrokerIdArray::new(vec![]),
-                        eligible_leader_replicas: BrokerIdArray::new(
-                            vec![leader_id.to_owned()].into(),
-                        ),
-                        last_known_elr: BrokerIdArray::new(vec![]),
-                        offline_replicas: BrokerIdArray::new(vec![9]),
-                        tag_buffer: 0,
-                    }),
-                    _ => None,
-                };
-
-                if let Some(r) = out {
-                    partition_resps.push(r);
-                }
-            }
-
-            DescribeTopicPartitionsV0TopicArrayItem {
-                error_code: 0,
-                topic_name: t.name,
-                topic_id,
-                is_internal: false, // need to get this from topic record
-                partitions: partition_resps.into(),
-                operations: 0, // u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
-                _tag_buffer: 0,
-            }
-        } else {
-            println!("Error processing topic {t:?}");
-            DescribeTopicPartitionsV0TopicArrayItem {
-                error_code: UNKNOWN_TOPIC_OR_PARTITION,
-                topic_name: t.name,
-                topic_id: UUID([0x00; 16]),
-                is_internal: false,
-                partitions: vec![].into(),
-                operations: 0, // u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]),
-                _tag_buffer: 0,
-            }
-        };
-
-        topics.push(res);
-    }
-
-    let body = DescribeTopicPartitionsResponseBody {
-        throttle_time: 0,
-        topics: DescribeTopicPartitionsV0TopicArray {
-            length: (topics.len() as u8) + 1, // Hate this
-            topics: topics,
-        },
-        next_cursor: u32::from_be_bytes([0xff, 0x0, 0x0, 0x0]), //u32::from_be_bytes([0x2, 0x2, 0x2, 0x2]), //CompactString::new("test".into()), // is null :/
-        _tag_buffer: 0,
-    };
-
-    body.to_bytes()
-        .map_err(|_| UNKNOWN_TOPIC_OR_PARTITION as u8)
-}
 
 async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
     println!("accepted new connection");
@@ -241,11 +80,11 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
         match km.api_key {
             codecrafters_kafka::RequestType::Fetch => {
-                println!("Got a fetch request, decoding it");
+                debug!("Got a fetch request, decoding it");
                 let (left, r) = handlers::fetch::FetchRequest::from_bytes((&buf, read))
                     .expect("Couldnt decode fetch request");
 
-                println!("Left after parsing {left:?}");
+                debug!("Left after parsing {left:?}");
 
                 match handlers::fetch::handle_fetch(r).await {
                     Ok(b) => {
@@ -352,12 +191,13 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
 #[tokio::main]
 async fn main() {
-    env_logger::init();
+    tracing_subscriber::fmt::init();
+
     let listener = TcpListener::bind("127.0.0.1:9092").await.unwrap();
 
     loop {
         while let Ok((stream, socket)) = listener.accept().await {
-            println!("Got connection from {}", socket);
+            info!("Got connection from {}", socket);
 
             tokio::spawn(async move {
                 handle_stream(stream).await.unwrap();
@@ -373,6 +213,7 @@ mod tests {
     use bytes::Buf;
     use deku::DekuContainerRead;
     use hexlit::hex;
+    use tracing::{debug, trace};
 
     #[test]
     fn topic_request() {
@@ -384,21 +225,21 @@ mod tests {
 
         let mut message_size = [0x0; 4];
         rdr.read_exact(&mut message_size).unwrap();
-        println!("Message size is {}", u32::from_be_bytes(message_size));
+        debug!("Message size is {}", u32::from_be_bytes(message_size));
 
         let mut rdr_wrapper = deku::noseek::NoSeek::new(&mut rdr);
 
         let header =
             codecrafters_kafka::KafkaMessageHeaderV2::from_reader((&mut rdr_wrapper, 0)).unwrap();
 
-        println!("{:?}", header);
+        trace!("{:?}", header);
 
         // Because we know its a DescribeTopic we'll cheat and read it as such
         let request =
             codecrafters_kafka::DescribeTopicPartitionsRequest::from_reader((&mut rdr_wrapper, 0))
                 .unwrap();
 
-        println!("{:?}", request)
+        trace!("{:?}", request)
     }
 
     #[test]
@@ -409,20 +250,20 @@ mod tests {
 
         let mut message_size = [0x0; 4];
         rdr.read_exact(&mut message_size).unwrap();
-        println!("Message size is {}", u32::from_be_bytes(message_size));
+        debug!("Message size is {}", u32::from_be_bytes(message_size));
 
         let mut rdr_wrapper = deku::noseek::NoSeek::new(&mut rdr);
 
         let header =
             codecrafters_kafka::KafkaMessageHeaderV2::from_reader((&mut rdr_wrapper, 0)).unwrap();
 
-        println!("{:?}", header);
+        trace!("{:?}", header);
 
         // Because we know its a DescribeTopic we'll cheat and read it as such
         let request =
             codecrafters_kafka::DescribeTopicPartitionsRequest::from_reader((&mut rdr_wrapper, 0))
                 .unwrap();
 
-        println!("{:?}", request)
+        trace!("{:?}", request)
     }
 }

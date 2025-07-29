@@ -1,12 +1,14 @@
 use std::panic::resume_unwind;
 
-use deku::{DekuContainerWrite, DekuRead, DekuWrite};
+use deku::{DekuContainerRead, DekuContainerWrite, DekuRead, DekuWrite};
 use futures::{future::join_all, StreamExt};
+use zerocopy::IntoBytes;
 
 use crate::{
-    cluster_metadata::{self, OnDiskPartition, RecordBatch, RecordValue},
-    kafka_types::{compactarray::CompactArray, compactstring::CompactString, uuid::UUID},
-    varint::VarInt,
+    cluster_metadata::{self, KafkaRecord, OnDiskPartition, RecordBatch, RecordValue},
+    kafka_types::{
+        compactarray::CompactArray, compactstring::CompactString, uuid::UUID, varint::VarInt,
+    },
 };
 
 // https://kafka.apache.org/protocol.html#The_Messages_Fetch
@@ -179,7 +181,8 @@ async fn topic_id_to_name(topic_id: UUID) -> Option<CompactString> {
     // HACK: rust and enum extracting is kind of annoying
     if let Ok(Some(result)) = result {
         result.records.into_iter().find_map(|r| {
-            if let RecordValue::TopicRecord { topic_name, .. } = r.value {
+            let kr = KafkaRecord::from_bytes((r.value.as_bytes(), 0)).map(|(_, r)| r.value);
+            if let Ok(RecordValue::TopicRecord { topic_name, .. }) = kr {
                 Some(topic_name)
             } else {
                 None

@@ -1,17 +1,16 @@
 use std::{io::BufReader, path::PathBuf, str::FromStr};
 
 //use crate::kafka_types::uuid::UUID;
-use crate::{
-    kafka_types::{compactarray::CompactArray, uuid::UUID},
-    varint::{VarInt, VarIntCtx},
-};
+use crate::kafka_types::{uuid::UUID, varint::VarInt};
 
-use deku::{no_std_io, DekuContainerRead, DekuRead, DekuWrite, DekuWriter};
+use deku::{no_std_io, DekuContainerRead, DekuRead, DekuReader, DekuWrite, DekuWriter};
 use tokio::{fs::File, io::AsyncReadExt};
+use zerocopy::IntoBytes;
 
 use crate::kafka_types::compactstring::CompactString;
 
-const BASE_LOG_PATH: &'static str = "/tmp/kraft-combined-logs";
+const BASE_LOG_PATH: &'static str =
+    "/Users/edude03/OrbStack/docker/containers/confluent-local-broker-1/tmp/kraft-combined-logs";
 const CLUSTER_METADATA_PATH: &'static str = "__cluster_metadata-0/00000000000000000000.log";
 
 fn compute_log_path(topic_name: &CompactString, partition_index: u32) -> PathBuf {
@@ -130,18 +129,32 @@ pub struct Record {
     offset_delta: VarInt,
     key: CompactString,
     value_length: VarInt,
+    #[deku(count = "value_length.0")]
+    pub value: Vec<u8>,
+    header_array_count: u8,
+}
 
+#[derive(Debug, DekuRead, DekuWrite)]
+#[deku(endian = "big")]
+pub struct KafkaRecord {
     // Hack, read in frame_version and t since all records seem to have them
     // That way we can extract t, and automatically have Value be the correct type
     // These three fields should really be part of the RecordValue, but again I think this is ok
     frame_version: u8,
-    t: u8, //type
+    t: u8,
     // End hack
     #[deku(ctx = "*t")]
     pub value: RecordValue,
-
-    headers_array_count: u8,
 }
+
+impl std::convert::TryFrom<Vec<u8>> for KafkaRecord {
+    type Error = deku::DekuError;
+
+    fn try_from(value: Vec<u8>) -> Result<Self, Self::Error> {
+        Self::from_bytes((value.as_bytes(), 0)).map(|(_, r)| r)
+    }
+}
+
 #[derive(Debug, DekuRead, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian, t: u8", id = "t")]
 pub enum RecordValue {
@@ -226,8 +239,10 @@ pub async fn dumb_find_topic_metadata_by_name(
 
     let res = batches.into_iter().find(|rb| {
         rb.records.iter().any(|r| {
-            if let RecordValue::TopicRecord { topic_name, .. } = &r.value {
-                *topic_name == *target_topic_name
+            let kr = KafkaRecord::from_bytes((r.value.as_bytes(), 0)).map(|(_, kr)| kr.value);
+
+            if let Ok(RecordValue::TopicRecord { topic_name, .. }) = kr {
+                topic_name == *target_topic_name
             } else {
                 false
             }
@@ -250,9 +265,11 @@ pub async fn dumb_find_topic_by_uuid(target_topic_uuid: &UUID) -> Result<Option<
 
     let res = batches.into_iter().find(|rb| {
         rb.records.iter().any(|r| {
-            if let RecordValue::TopicRecord { topic_id, .. } = &r.value {
+            let kr = KafkaRecord::from_bytes((r.value.as_bytes(), 0)).map(|(_, r)| r.value);
+
+            if let Ok(RecordValue::TopicRecord { topic_id, .. }) = kr {
                 println!("current topic_id, {topic_id:?} target {target_topic_uuid:?}");
-                *topic_id == *target_topic_uuid
+                topic_id == *target_topic_uuid
             } else {
                 false
             }
@@ -281,5 +298,15 @@ mod tests {
         println!("{:#?}", foo);
         println!("{:#?}", bar);
         // println!("{:#?}", leftover);
+    }
+
+    #[test]
+    fn test_decoder() {
+        let data = include_bytes!("../00000000000000000000.log");
+
+        env_logger::init();
+        let (leftover, foo) = RecordBatch::from_bytes((data, 0)).unwrap();
+
+        println!("{foo:?}")
     }
 }
