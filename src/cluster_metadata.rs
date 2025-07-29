@@ -101,19 +101,22 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         let lol = c.into_inner();
 
         let crc = crc32c(&lol);
-        trace!(
-            "baselength is {} and we wrote {} bytes into the crc buffer",
-            self.batch_length,
-            lol.len()
-        );
+        // trace!(
+        //     "baselength is {} and we wrote {} bytes into the crc buffer",
+        //     self.batch_length,
+        //     lol.len()
+        // );
         tracing::trace!("CRC32-C is {:02x?}", crc);
 
         crc.to_writer(&mut batch_buf, ctx)?;
         lol.to_writer(&mut batch_buf, ctx)?;
+        batch_buf.finalize()?;
 
         let batch = cursor.into_inner();
 
-        batch.len().to_writer(writer, ctx)?;
+        let batch_len = batch.len();
+        println!("batch len is {batch_len}");
+        batch_len.to_writer(writer, ctx)?;
         batch.to_writer(writer, ctx)?;
 
         Ok(())
