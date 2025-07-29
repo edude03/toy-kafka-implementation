@@ -75,7 +75,7 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         writer: &mut deku::writer::Writer<W>,
         ctx: deku::ctx::Endian,
     ) -> Result<(), deku::DekuError> {
-        self.base_offset.to_writer(writer, ctx)?;
+        self.base_offset.saturating_sub(4).to_writer(writer, ctx)?;
         self.batch_length.to_writer(writer, ctx)?;
         self.partition_leader_epoch.to_writer(writer, ctx)?;
         self.magic_byte.to_writer(writer, ctx)?;
