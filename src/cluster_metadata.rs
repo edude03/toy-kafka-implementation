@@ -5,12 +5,12 @@ use crate::kafka_types::{uuid::UUID, varint::VarInt};
 
 use deku::{no_std_io, DekuContainerRead, DekuRead, DekuReader, DekuWrite, DekuWriter};
 use tokio::{fs::File, io::AsyncReadExt};
+use tracing::{debug, trace};
 use zerocopy::IntoBytes;
 
 use crate::kafka_types::compactstring::CompactString;
 
-const BASE_LOG_PATH: &'static str =
-    "/Users/edude03/OrbStack/docker/containers/confluent-local-broker-1/tmp/kraft-combined-logs";
+const BASE_LOG_PATH: &'static str = "/tmp/kraft-combined-logs";
 const CLUSTER_METADATA_PATH: &'static str = "__cluster_metadata-0/00000000000000000000.log";
 
 fn compute_log_path(topic_name: &CompactString, partition_index: u32) -> PathBuf {
@@ -203,7 +203,7 @@ pub enum RecordValue {
 async fn read_metadata_file(path: PathBuf) -> Result<Vec<RecordBatch>, ()> {
     // Load up the cluster metadata
     // TODO: Make the path settable
-    println!("Opening {path:?} for log file");
+    debug!("Opening {path:?} for log file");
 
     let mut metadata = File::open(path).await.unwrap();
 
@@ -221,7 +221,7 @@ async fn read_metadata_file(path: PathBuf) -> Result<Vec<RecordBatch>, ()> {
                 batches.push(rb);
             }
             Err(e) => {
-                println!("Got a deku error {e:?}");
+                debug!("Got a deku error {e:?}");
                 break;
             }
         }
@@ -261,14 +261,14 @@ pub async fn dumb_find_topic_by_uuid(target_topic_uuid: &UUID) -> Result<Option<
     let batches =
         read_metadata_file(format!("{BASE_LOG_PATH}/{CLUSTER_METADATA_PATH}").into()).await?;
 
-    println!("batches: {batches:#?}");
+    trace!("batches: {batches:#?}");
 
     let res = batches.into_iter().find(|rb| {
         rb.records.iter().any(|r| {
             let kr = KafkaRecord::from_bytes((r.value.as_bytes(), 0)).map(|(_, r)| r.value);
 
             if let Ok(RecordValue::TopicRecord { topic_id, .. }) = kr {
-                println!("current topic_id, {topic_id:?} target {target_topic_uuid:?}");
+                trace!("current topic_id, {topic_id:?} target {target_topic_uuid:?}");
                 topic_id == *target_topic_uuid
             } else {
                 false
@@ -295,8 +295,8 @@ mod tests {
 
         let (leftover, bar) = RecordBatch::from_bytes((leftover.0, 0)).unwrap();
 
-        println!("{:#?}", foo);
-        println!("{:#?}", bar);
+        trace!("{:#?}", foo);
+        trace!("{:#?}", bar);
         // println!("{:#?}", leftover);
     }
 
@@ -307,6 +307,6 @@ mod tests {
         env_logger::init();
         let (leftover, foo) = RecordBatch::from_bytes((data, 0)).unwrap();
 
-        println!("{foo:?}")
+        trace!("{foo:?}")
     }
 }

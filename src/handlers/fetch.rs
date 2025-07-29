@@ -2,6 +2,7 @@ use std::panic::resume_unwind;
 
 use deku::{DekuContainerRead, DekuContainerWrite, DekuRead, DekuWrite};
 use futures::{future::join_all, StreamExt};
+use tracing::{debug, trace};
 use zerocopy::IntoBytes;
 
 use crate::{
@@ -200,7 +201,7 @@ async fn fetch_partition(index: u32, topic_name: CompactString) -> Result<Vec<Re
 }
 
 pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
-    println!("fetch request {r:?}");
+    trace!("fetch request {r:?}");
 
     let s = futures::stream::iter(r.topics.content);
 
@@ -218,7 +219,7 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
 
                     let res = fetch_partition(p.partition as u32, topic_name).await;
 
-                    println!("Got res! {res:?}");
+                    trace!("Got res! {res:?}");
                     res
                 });
 
@@ -229,7 +230,7 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
                     .flatten()
                     .collect::<Vec<_>>();
 
-                println!("{results:?}");
+                trace!("{results:?}");
 
                 (topic, Ok::<_, ()>(Some(results)))
             } else {
@@ -290,7 +291,7 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
         _tagged_fields: 0,
     };
 
-    println!("fetch response {res:?}");
+    trace!("fetch response {res:?}");
 
     res.to_bytes().map_err(|_e| ())
 }
@@ -315,18 +316,18 @@ mod tests {
 
         let mut message_size = [0x0; 4];
         rdr.read_exact(&mut message_size).unwrap();
-        println!("Message size is {}", u32::from_be_bytes(message_size));
+        debug!("Message size is {}", u32::from_be_bytes(message_size));
 
         let mut rdr_wrapper = deku::noseek::NoSeek::new(&mut rdr);
 
         let header = KafkaMessageHeaderV2::from_reader((&mut rdr_wrapper, 0)).unwrap();
 
-        println!("{:?}", header);
+        trace!("{:?}", header);
 
         // Because we know its a DescribeTopic we'll cheat and read it as such
         let (_, request) = FetchRequest::from_reader((&mut rdr_wrapper, 0)).unwrap();
 
-        println!("{request:?}");
+        trace!("{request:?}");
     }
 
     #[test]
@@ -338,17 +339,17 @@ mod tests {
 
         let mut message_size = [0x0; 4];
         rdr.read_exact(&mut message_size).unwrap();
-        println!("Message size is {}", u32::from_be_bytes(message_size));
+        debug!("Message size is {}", u32::from_be_bytes(message_size));
 
         let mut rdr_wrapper = deku::noseek::NoSeek::new(&mut rdr);
 
         let header = KafkaMessageHeaderV2::from_reader((&mut rdr_wrapper, 0)).unwrap();
 
-        println!("{:?}", header);
+        trace!("{:?}", header);
 
         // Because we know its a DescribeTopic we'll cheat and read it as such
         let (_, request) = FetchRequest::from_reader((&mut rdr_wrapper, 0)).unwrap();
 
-        println!("{request:?}");
+        trace!("{request:?}");
     }
 }

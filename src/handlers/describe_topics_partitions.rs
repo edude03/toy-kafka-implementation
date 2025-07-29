@@ -1,6 +1,7 @@
 use std::ops::Add;
 
 use deku::DekuContainerWrite;
+use tracing::debug;
 
 use crate::{
     cluster_metadata::{dumb_find_topic_metadata_by_name, KafkaRecord, RecordValue},
@@ -97,7 +98,7 @@ pub async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Re
                 _tag_buffer: 0,
             }
         } else {
-            println!("Error processing topic {t:?}");
+            debug!("Error processing topic {t:?}");
             DescribeTopicPartitionsV0TopicArrayItem {
                 error_code: UNKNOWN_TOPIC_OR_PARTITION,
                 topic_name: t.name,

@@ -6,7 +6,7 @@ use deku::{DekuContainerRead, DekuContainerWrite};
 use tokio::io::BufWriter;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tracing::{debug, info};
+use tracing::{debug, info, trace};
 use tracing_subscriber;
 
 // TODO: Refactor to use Deku consistently
@@ -39,27 +39,27 @@ const HEADER_SIZE: u32 = size_of::<KafkaMessageHeader>() as u32 - 4;
 // fn determine_eligible_leader_replicas(partition: RecordValue) -> Result<Vec<i32>, ()> {}
 
 async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
-    println!("accepted new connection");
+    debug!("accepted new connection");
     loop {
         let mut message_size = [0xFF; 4];
-        println!("Waiting for bytes");
+        debug!("Waiting for bytes");
         match stream.read_exact(&mut message_size).await {
             Ok(_) => {
-                println!("Gottem")
+                debug!("Gottem")
             }
             Err(ref e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
-                println!("Connection closed by peer");
+                debug!("Connection closed by peer");
                 break;
             }
             Err(e) => {
-                println!("Read error: {}", e);
+                debug!("Read error: {}", e);
                 break;
             }
         }
-        println!("message size bytes are {:04x?}", message_size);
+        trace!("message size bytes are {:04x?}", message_size);
         let correct_message_size = u32::from_be_bytes(message_size);
 
-        println!("We have {} bytes to read", correct_message_size);
+        debug!("We have {} bytes to read", correct_message_size);
         let (read_half, mut write_half) = stream.split();
 
         let mut writer = BufWriter::new(&mut write_half);
@@ -72,11 +72,11 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
             .await
             .unwrap();
 
-        println!("Decoding message header");
+        debug!("Decoding message header");
         let ((buf, read), km) =
             codecrafters_kafka::KafkaMessageHeaderV2::from_bytes((&buf, 0)).unwrap();
 
-        println!("Got a KafkaMessage {:?}", km);
+        trace!("Got a KafkaMessage {:?}", km);
 
         match km.api_key {
             codecrafters_kafka::RequestType::Fetch => {
@@ -101,7 +101,7 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
                         let message_size: u32 = out.len() as u32;
 
-                        println!("message size is {message_size}");
+                        debug!("message size is {message_size}");
 
                         writer
                             .write_all(U32::from(message_size).as_bytes())
@@ -163,7 +163,7 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
 
                     let h_bytes = &h.to_bytes().unwrap();
 
-                    println!("{:?}{:?}", h_bytes.as_slice(), r);
+                    trace!("{:?}{:?}", h_bytes.as_slice(), r);
                     let message_size = (h_bytes.len() + r.len()) as u32;
                     writer
                         .write_all(&message_size.to_be_bytes())
@@ -172,19 +172,19 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
                     writer.write_all(h_bytes).await.expect("Failed");
                     writer.write_all(&r).await.expect("Failed");
                 } else if let Err(e) = request {
-                    println!("Panic due to {e:?}");
+                    debug!("Panic due to {e:?}");
                     panic!()
                 }
             }
         };
 
-        println!("Flushing");
+        debug!("Flushing");
         if let Err(e) = writer.flush().await {
-            println!("Failed to flush: {:?}", e);
+            debug!("Failed to flush: {:?}", e);
             break;
         }
 
-        println!("Done");
+        debug!("Done");
     }
     Ok(())
 }
