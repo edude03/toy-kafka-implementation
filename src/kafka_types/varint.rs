@@ -85,17 +85,17 @@ impl<'a> DekuWriter<deku::ctx::Endian> for VarInt {
     ) -> Result<(), DekuError> {
         // Sorry ownership system, I'm not doing this as zero copy anyway
         let val = UnsignedVarInt(zigzag_encode(self.0));
-        val.to_writer(writer, ())?;
+        val.to_writer(writer, ctx)?;
         Ok(())
     }
 }
 
-impl<'a> DekuWriter for UnsignedVarInt {
+impl<'a> DekuWriter<deku::ctx::Endian> for UnsignedVarInt {
     #[doc = " Write type to bytes"]
     fn to_writer<W: no_std_io::Write + no_std_io::Seek>(
         &self,
         writer: &mut deku::writer::Writer<W>,
-        _ctx: (),
+        _ctx: deku::ctx::Endian,
     ) -> Result<(), DekuError> {
         let mut value = self.0;
         loop {

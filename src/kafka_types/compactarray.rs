@@ -48,7 +48,7 @@ where
         ctx: Endian,
     ) -> Result<(), DekuError> {
         let len = self.length.0.saturating_add(1);
-        UnsignedVarInt(len).to_writer(writer, ())?;
+        UnsignedVarInt(len).to_writer(writer, ctx)?;
         self.content.to_writer(writer, ctx)?;
 
         Ok(())
