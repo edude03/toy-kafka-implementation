@@ -79,7 +79,6 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         self.batch_length.to_writer(writer, ctx)?;
         self.partition_leader_epoch.to_writer(writer, ctx)?;
         self.magic_byte.to_writer(writer, ctx)?;
-        0u32.to_writer(writer, ctx)?;
 
         let mut c = std::io::Cursor::new(vec![]);
         let mut buf = Writer::new(&mut c);
