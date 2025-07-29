@@ -5,8 +5,7 @@ use crate::kafka_types::{uuid::UUID, varint::VarInt};
 
 use crc32c::crc32c;
 use deku::{
-    deku_derive, no_std_io, writer::Writer, DekuContainerRead, DekuRead, DekuReader, DekuWrite,
-    DekuWriter,
+    deku_derive, no_std_io, writer::Writer, DekuContainerRead, DekuRead, DekuWrite, DekuWriter,
 };
 use tokio::{fs::File, io::AsyncReadExt};
 use tracing::{debug, trace};
@@ -99,6 +98,11 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         let lol = c.into_inner();
 
         let crc = crc32c(&lol);
+        trace!(
+            "baselength is {} and we wrote {} bytes into the crc buffer",
+            self.batch_length,
+            lol.len()
+        );
         tracing::trace!("CRC32-C is {:02x?}", crc);
 
         crc.to_writer(writer, ctx)?;
