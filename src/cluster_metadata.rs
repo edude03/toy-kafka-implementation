@@ -97,6 +97,7 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         self.producer_id.to_writer(&mut buf, ctx)?;
         self.producer_epoch.to_writer(&mut buf, ctx)?;
         self.base_sequence.to_writer(&mut buf, ctx)?;
+        self.record_len.to_writer(writer, ctx)?;
         self.records.to_writer(&mut buf, ctx)?;
 
         let lol = c.into_inner();
