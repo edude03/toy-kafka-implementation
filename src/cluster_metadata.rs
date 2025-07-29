@@ -97,7 +97,9 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         self.records.to_writer(&mut buf, ctx)?;
 
         let lol = c.into_inner();
+
         let crc = crc32c(&lol);
+        tracing::trace!("CRC32-C is {:02x?}", crc);
 
         crc.to_writer(writer, ctx)?;
         lol.to_writer(writer, ctx)?;

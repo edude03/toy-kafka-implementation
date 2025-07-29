@@ -165,12 +165,12 @@ struct AbortedTransaction {
 // so that the logic for getting the partition from disk and searching for it can be separated, then we can
 // map partition => (partition_id, RecordBatch)
 // Not sure if this is how it _should_ work but I'm trying it out
-async fn find_in_partition(
-    partition_index: u32,
-    topic_name: CompactString,
-) -> Result<Vec<RecordBatch>, ()> {
-    todo!()
-}
+// async fn find_in_partition(
+//     partition_index: u32,
+//     topic_name: CompactString,
+// ) -> Result<Vec<RecordBatch>, ()> {
+//     todo!()
+// }
 
 // TODO:
 // Should be result, but there isn't really extra type into in it not existing - ie, nothing we can tell kafka other than
