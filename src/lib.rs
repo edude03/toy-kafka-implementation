@@ -1,8 +1,7 @@
 use deku::prelude::*;
+use tracing::trace;
 
-use crate::{
-    kafka_types::{compactarray::CompactArray, uuid::UUID, varint::VarInt},
-};
+use crate::kafka_types::{compactarray::CompactArray, uuid::UUID, varint::VarInt};
 
 pub mod cluster_metadata;
 pub mod handlers;
@@ -243,7 +242,7 @@ mod tests {
     fn bitfield_test() {
         let input = [0x00, 0x00, 0x0d, 0xf8];
 
-        println!("{:b}", u32::from_be_bytes(input));
+        trace!("{:b}", u32::from_be_bytes(input));
 
         let example = AuthorizedOperations {
             _reserved: 0,
@@ -259,11 +258,11 @@ mod tests {
         };
 
         let bits = example.to_bits().unwrap();
-        println!("{}", bits);
+        trace!("{}", bits);
 
         let (rest, val) = AuthorizedOperations::from_bytes((input.as_ref(), 0)).unwrap();
 
-        println!("{:?}", rest);
+        trace!("{:?}", rest);
         assert_eq!(example, val);
     }
 
@@ -313,7 +312,7 @@ mod tests {
             _tag_buffer: 0,
         };
 
-        println!("{:02x?}", header.to_bytes());
-        println!("{:02x?}", body.to_bytes());
+        trace!("{:02x?}", header.to_bytes());
+        trace!("{:02x?}", body.to_bytes());
     }
 }

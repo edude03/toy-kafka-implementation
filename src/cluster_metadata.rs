@@ -120,6 +120,12 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
     }
 }
 
+// - .base_offset (4611686018447591525)
+// remote: [tester::#EG2] [Decoder]         - .batch_length (1819045664)
+// remote: [tester::#EG2] [Decoder]         - .partition_leader_epoch (1382381157)
+// remote: [tester::#EG2] [Decoder]         - .magic_byte (114)
+// remote: [tester::#EG2] [Decoder]         - .crc (1936007237)
+
 #[derive(Debug, DekuRead, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 pub struct Record {
@@ -283,6 +289,7 @@ pub async fn dumb_find_topic_by_uuid(target_topic_uuid: &UUID) -> Result<Option<
 mod tests {
     use deku::DekuContainerRead;
     use env_logger;
+    use tracing::trace;
 
     use crate::cluster_metadata::RecordBatch;
 

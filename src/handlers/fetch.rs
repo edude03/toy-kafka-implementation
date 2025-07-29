@@ -130,7 +130,7 @@ struct PartitionResponse {
     preferred_read_replica: i32,
     records_len: VarInt,
     #[deku(count = "records_len")]
-    records: Vec<crate::cluster_metadata::Record>, //CompactArray<RecordBatch>,
+    records: Vec<crate::cluster_metadata::RecordBatch>, //CompactArray<RecordBatch>,
     _tagged_fields: u8,
 }
 
@@ -223,12 +223,7 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
                     res
                 });
 
-                let results = join_all(t)
-                    .await
-                    .into_iter()
-                    .flatten()
-                    .flatten()
-                    .collect::<Vec<_>>();
+                let results = join_all(t).await.into_iter().flatten().collect::<Vec<_>>();
 
                 trace!("{results:?}");
 
@@ -252,8 +247,8 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
                         log_start_offset: 0,
                         aborted_transactions: CompactArray::new(),
                         preferred_read_replica: 100,
-                        records_len: VarInt((t.records.len() + 1) as i64),
-                        records: t.records,
+                        records_len: VarInt((t.len() + 1) as i64),
+                        records: t,
                         _tagged_fields: 0,
                     })
                     .collect::<Vec<PartitionResponse>>()

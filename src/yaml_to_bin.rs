@@ -1,6 +1,7 @@
 /// This script reads 'kafka-cluster-metadata.yml', extracts the 'data' array of hex bytes, and writes them as raw binary to 'kafka-cluster-metadata.bin'.
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
+use tracing::debug;
 
 fn main() {
     let input_path = "kafka-cluster-metadata.yml";
@@ -43,5 +44,5 @@ fn main() {
 
     let mut out = File::create(output_path).expect("Failed to create output file");
     out.write_all(&bytes).expect("Failed to write binary file");
-    println!("Wrote {} bytes to {}", bytes.len(), output_path);
+    debug!("Wrote {} bytes to {}", bytes.len(), output_path);
 } 
