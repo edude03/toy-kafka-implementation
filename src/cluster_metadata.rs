@@ -74,15 +74,21 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         ctx: deku::ctx::Endian,
     ) -> Result<(), deku::DekuError> {
         self.base_offset.to_writer(writer, ctx)?;
-        self.batch_length.to_writer(writer, ctx)?;
-        self.partition_leader_epoch.to_writer(writer, ctx)?;
-        self.magic_byte.to_writer(writer, ctx)?;
+
+        //ah shit, here we go again
+        let mut cursor = std::io::Cursor::new(vec![]);
+        let mut batch_buf = Writer::new(&mut cursor);
+
+        // self.batch_length.to_writer(&mut batch_buf, ctx)?;
+
+        self.partition_leader_epoch.to_writer(&mut batch_buf, ctx)?;
+        self.magic_byte.to_writer(&mut batch_buf, ctx)?;
 
         let mut c = std::io::Cursor::new(vec![]);
         let mut buf = Writer::new(&mut c);
 
         // The CRC is all the fields below CRC apparently?
-        //self.crc.to_writer(writer, ctx)?;
+        //self.crc.to_writer(&mut batch_buf, ctx)?;
         self.attributes.to_writer(&mut buf, ctx)?;
         self.last_offset_delta.to_writer(&mut buf, ctx)?;
         self.base_timestamp.to_writer(&mut buf, ctx)?;
@@ -102,8 +108,14 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         );
         tracing::trace!("CRC32-C is {:02x?}", crc);
 
-        crc.to_writer(writer, ctx)?;
-        lol.to_writer(writer, ctx)?;
+        crc.to_writer(&mut batch_buf, ctx)?;
+        lol.to_writer(&mut batch_buf, ctx)?;
+
+        let batch = cursor.into_inner();
+
+        batch.len().to_writer(writer, ctx)?;
+        batch.to_writer(writer, ctx)?;
+
         Ok(())
     }
 }
