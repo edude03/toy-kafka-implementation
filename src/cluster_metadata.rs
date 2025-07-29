@@ -4,9 +4,7 @@ use std::{io::BufReader, path::PathBuf, str::FromStr};
 use crate::kafka_types::{uuid::UUID, varint::VarInt};
 
 use crc32c::crc32c;
-use deku::{
-    deku_derive, no_std_io, writer::Writer, DekuContainerRead, DekuRead, DekuWrite, DekuWriter,
-};
+use deku::{no_std_io, writer::Writer, DekuContainerRead, DekuRead, DekuWrite, DekuWriter};
 use tokio::{fs::File, io::AsyncReadExt};
 use tracing::{debug, trace};
 use zerocopy::IntoBytes;
@@ -24,8 +22,8 @@ fn compute_log_path(topic_name: &CompactString, partition_index: u32) -> PathBuf
 
 // TODO: Rename this struct and the module it's in. It's not really cluster metadata but more like kafka log files
 pub struct OnDiskPartition {
-    index: u32,
-    topic_name: CompactString, // Shouldn't let KafkaTypes leak in here ideally
+    pub index: u32,
+    pub topic_name: CompactString, // Shouldn't let KafkaTypes leak in here ideally
     pub records: Vec<RecordBatch>,
 }
 
@@ -75,7 +73,7 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         writer: &mut deku::writer::Writer<W>,
         ctx: deku::ctx::Endian,
     ) -> Result<(), deku::DekuError> {
-        self.base_offset.saturating_sub(4).to_writer(writer, ctx)?;
+        self.base_offset.to_writer(writer, ctx)?;
         self.batch_length.to_writer(writer, ctx)?;
         self.partition_leader_epoch.to_writer(writer, ctx)?;
         self.magic_byte.to_writer(writer, ctx)?;
@@ -284,11 +282,10 @@ mod tests {
         env_logger::init();
         let (leftover, foo) = RecordBatch::from_bytes((data, 0)).unwrap();
 
-        let (leftover, bar) = RecordBatch::from_bytes((leftover.0, 0)).unwrap();
+        let (_, bar) = RecordBatch::from_bytes((leftover.0, 0)).unwrap();
 
         trace!("{:#?}", foo);
         trace!("{:#?}", bar);
-        // println!("{:#?}", leftover);
     }
 
     #[test]
@@ -296,7 +293,7 @@ mod tests {
         let data = include_bytes!("../00000000000000000000.log");
 
         env_logger::init();
-        let (leftover, foo) = RecordBatch::from_bytes((data, 0)).unwrap();
+        let (_, foo) = RecordBatch::from_bytes((data, 0)).unwrap();
 
         trace!("{foo:?}")
     }
