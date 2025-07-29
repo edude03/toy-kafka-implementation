@@ -1,7 +1,7 @@
 use deku::prelude::*;
 use tracing::trace;
 
-use crate::kafka_types::{compactarray::CompactArray, uuid::UUID, varint::VarInt};
+use crate::kafka_types::{uuid::UUID}
 
 pub mod cluster_metadata;
 pub mod handlers;
