@@ -117,7 +117,7 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         let batch_len = batch.len();
         println!("batch len is {batch_len}");
         batch_len.to_writer(writer, ctx)?;
-        batch.to_writer(writer, ctx)?;
+        writer.write_bytes(&batch)?;
 
         Ok(())
     }

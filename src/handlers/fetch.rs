@@ -1,6 +1,6 @@
 use deku::{DekuContainerRead, DekuContainerWrite, DekuRead, DekuWrite};
 use futures::{future::join_all, StreamExt};
-use tracing::trace;
+use tracing::{debug, trace};
 use zerocopy::IntoBytes;
 
 use crate::{
