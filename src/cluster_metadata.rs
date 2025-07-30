@@ -62,7 +62,7 @@ pub struct RecordBatch {
     producer_id: i64,
     producer_epoch: i16,
     base_sequence: i32,
-    record_len: u32, // TODO, this could be a compactarray if the size becomes generic
+    record_len: i32, // TODO, this could be a compactarray if the size becomes generic
     // TODO: Figure out if the records are always in the same order on disk so we can atleast seperate partition records from topic records
     #[deku(count = "record_len")]
     pub records: Vec<Record>, //pub records: CompactArray<Record>,
@@ -98,7 +98,11 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         self.producer_id.to_writer(&mut buf, ctx)?;
         self.producer_epoch.to_writer(&mut buf, ctx)?;
         self.base_sequence.to_writer(&mut buf, ctx)?;
-        self.record_len.to_writer(&mut buf, ctx)?;
+
+        // Count the number of records on the way out
+        let record_len = self.records.len().saturating_add(1) as i32;
+        record_len.to_writer(&mut buf, ctx)?;
+        //self.record_len.to_writer(&mut buf, ctx)?;
         self.records.to_writer(&mut buf, ctx)?;
 
         let lol = c.into_inner();
