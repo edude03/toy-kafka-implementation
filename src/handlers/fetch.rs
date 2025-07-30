@@ -117,8 +117,7 @@ pub struct Response {
     _tagged_fields: u8,
 }
 
-#[derive(Debug, DekuWrite)]
-#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+#[derive(Debug)]
 struct PartitionResponse {
     partition_index: i32,
     error_code: i16,
@@ -128,7 +127,6 @@ struct PartitionResponse {
     aborted_transactions: CompactArray<AbortedTransaction>,
     preferred_read_replica: i32,
     records_len: UnsignedVarInt,
-    #[deku(count = "records_len.0")]
     records: Vec<crate::cluster_metadata::RecordBatch>, //CompactArray<RecordBatch>,
     _tagged_fields: u8,
 }
@@ -153,7 +151,7 @@ impl DekuWriter<deku::ctx::Endian> for PartitionResponse {
         // self.records_len.to_writer(writer, ctx)?;
         self.records.to_writer(&mut inner_writer, ctx)?;
         let record_length = cursor.get_ref().len() as u32;
-        record_length.to_writer(writer, ctx);
+        record_length.to_writer(writer, ctx)?;
         writer.write_bytes(cursor.get_ref())?;
         self._tagged_fields.to_writer(writer, ctx)?;
 
