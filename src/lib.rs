@@ -60,14 +60,6 @@ pub struct TopicItem {
 
 type TopicArray = CompactArray<TopicItem>;
 
-// #[derive(Debug, DekuRead)]
-// #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-// pub struct TopicArray {
-//     pub length: u8,
-//     #[deku(count = "length - 1")]
-//     pub topics: Vec<TopicItem>,
-// }
-
 #[derive(Debug, DekuRead)]
 #[deku(endian = "big")]
 pub struct DescribeTopicPartitionsRequest {
@@ -103,13 +95,9 @@ pub struct DescribeTopicPartitionsResponseHeader {
     pub _tag_buffer: u8,
 }
 
-#[derive(Debug, DekuWrite)]
-#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-pub struct DescribeTopicPartitionsV0TopicArray {
-    pub length: u8,
-    #[deku(count = "length")]
-    pub topics: Vec<DescribeTopicPartitionsV0TopicArrayItem>,
-}
+// Hmm, the original type doesn't have length -1 like most CompactArray items do
+// TODO: double check this still works
+type DescribeTopicPartitionsV0TopicArray = CompactArray<DescribeTopicPartitionsV0TopicArrayItem>;
 
 #[derive(DekuRead, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
@@ -127,32 +115,6 @@ impl std::fmt::Debug for ClientId {
             .field("value", &String::from_utf8_lossy(&self.contents))
             .finish()
     }
-}
-
-#[derive(Debug, DekuWrite, DekuRead, PartialEq)]
-#[deku(endian = "big", bit_order = "msb")]
-pub struct AuthorizedOperations {
-    #[deku(bits = 3)]
-    _reserved: u8,
-    #[deku(bits = 1)]
-    pub read: u8,
-    #[deku(bits = 1)]
-    pub write: u8,
-    #[deku(bits = 1)]
-    pub create: u8,
-    #[deku(bits = 1)]
-    pub delete: u8,
-    #[deku(bits = 1)]
-    pub alter: u8,
-    #[deku(bits = 1)]
-    pub describe: u8,
-    #[deku(bits = 1)]
-    pub describe_configs: u8,
-    #[deku(bits = 1)]
-    pub alter_configs: u8,
-    #[deku(bits = 21)]
-    // first 3 bits are? then 8 bits of content, is 11 of 32
-    padding: u32,
 }
 
 #[derive(Debug, DekuWrite)]
@@ -199,105 +161,4 @@ pub struct PartitionResponse {
     pub tag_buffer: u8,
 }
 
-#[derive(Debug, DekuWrite)]
-#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-pub struct PartitionResponseArray {
-    length: u8, //TODO: Should be varint but I need to impl DekuWrite for it
-    #[deku(count = "length")]
-    content: Vec<PartitionResponse>,
-}
-
-impl Into<PartitionResponseArray> for Vec<PartitionResponse> {
-    fn into(self) -> PartitionResponseArray {
-        PartitionResponseArray {
-            length: (self.len() + 1) as u8,
-            content: self,
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use deku::prelude::*;
-    use tracing::trace;
-
-    use super::*;
-
-    #[test]
-    fn bitfield_test() {
-        let input = [0x00, 0x00, 0x0d, 0xf8];
-
-        trace!("{:b}", u32::from_be_bytes(input));
-
-        let example = AuthorizedOperations {
-            _reserved: 0,
-            read: 1,
-            write: 1,
-            create: 1,
-            delete: 1,
-            alter: 1,
-            describe: 0,
-            describe_configs: 1,
-            alter_configs: 1,
-            padding: 0,
-        };
-
-        let bits = example.to_bits().unwrap();
-        trace!("{}", bits);
-
-        let (rest, val) = AuthorizedOperations::from_bytes((input.as_ref(), 0)).unwrap();
-
-        trace!("{:?}", rest);
-        assert_eq!(example, val);
-    }
-
-    #[test]
-    fn describe_topics() {
-        let _example = AuthorizedOperations {
-            _reserved: 0,
-            read: 1,
-            write: 1,
-            create: 1,
-            delete: 1,
-            alter: 1,
-            describe: 0,
-            describe_configs: 1,
-            alter_configs: 1,
-            padding: 0,
-        };
-
-        // HACK: Magic numbers since I didn't implement ops as a type
-        // And they're not checked anyway
-        // TODO: Fix AuthorizedOperations => bit conversion
-        let ops = u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]);
-
-        let body = DescribeTopicPartitionsResponseBody {
-            throttle_time: 0,
-            topics: DescribeTopicPartitionsV0TopicArray {
-                length: 2, // Hate this
-                topics: vec![DescribeTopicPartitionsV0TopicArrayItem {
-                    error_code: UNKNOWN_TOPIC_OR_PARTITION,
-                    topic_name: CompactString::new("Foo".into()), // compact NULLABLE string
-                    topic_id: UUID([0x00; 16]),
-                    is_internal: false,
-                    partitions: PartitionResponseArray {
-                        length: 0,
-                        content: vec![],
-                    },
-                    operations: ops,
-                    _tag_buffer: 0,
-                }],
-            },
-            next_cursor: 0xff,
-            _tag_buffer: 0,
-        };
-
-        let header = DescribeTopicPartitionsResponseHeader {
-            correlation_id: 0,
-            _tag_buffer: 0,
-        };
-
-        trace!("{:02x?}", header.to_bytes());
-        trace!("{:02x?}", body.to_bytes());
-    }
-}
+type PartitionResponseArray = CompactArray<PartitionResponse>;

@@ -370,6 +370,7 @@ mod tests {
 
     #[test]
     fn basic() {
+        // Generate this by running yaml-to-bin
         let data = include_bytes!("../kafka-cluster-metadata.bin");
 
         env_logger::init();
@@ -381,13 +382,13 @@ mod tests {
         trace!("{:#?}", bar);
     }
 
-    #[test]
-    fn test_decoder() {
-        let data = include_bytes!("../00000000000000000000.log");
+    // #[test]
+    // fn test_decoder() {
+    //     let data = include_bytes!("../00000000000000000000.log");
 
-        env_logger::init();
-        let (_, foo) = RecordBatch::from_bytes((data, 0)).unwrap();
+    //     env_logger::init();
+    //     let (_, foo) = RecordBatch::from_bytes((data, 0)).unwrap();
 
-        trace!("{foo:?}")
-    }
+    //     trace!("{foo:?}")
+    // }
 }

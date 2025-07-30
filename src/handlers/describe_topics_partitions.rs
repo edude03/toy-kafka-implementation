@@ -1,3 +1,62 @@
+#[cfg(test)]
+mod tests {
+    use deku::prelude::*;
+    use tracing::trace;
+
+    use crate::kafka_types::authorizedoperations::AuthorizedOperations;
+    use crate::kafka_types::compactstring::CompactString;
+    use crate::kafka_types::uuid::UUID;
+    use crate::DescribeTopicPartitionsResponseBody;
+    use crate::DescribeTopicPartitionsResponseHeader;
+    use crate::DescribeTopicPartitionsV0TopicArrayItem;
+    use crate::PartitionResponseArray;
+    use crate::UNKNOWN_TOPIC_OR_PARTITION;
+
+    #[test]
+    fn describe_topics() {
+        let _example = AuthorizedOperations {
+            _reserved: 0,
+            read: 1,
+            write: 1,
+            create: 1,
+            delete: 1,
+            alter: 1,
+            describe: 0,
+            describe_configs: 1,
+            alter_configs: 1,
+            padding: 0,
+        };
+
+        // HACK: Magic numbers since I didn't implement ops as a type
+        // And they're not checked anyway
+        // TODO: Fix AuthorizedOperations => bit conversion
+        let ops = u32::from_be_bytes([0x00, 0x00, 0x0d, 0xf8]);
+
+        let body = DescribeTopicPartitionsResponseBody {
+            throttle_time: 0,
+            topics: vec![DescribeTopicPartitionsV0TopicArrayItem {
+                error_code: UNKNOWN_TOPIC_OR_PARTITION,
+                topic_name: CompactString::new("Foo".into()), // compact NULLABLE string
+                topic_id: UUID([0x00; 16]),
+                is_internal: false,
+                partitions: PartitionResponseArray::new(),
+                operations: ops,
+                _tag_buffer: 0,
+            }]
+            .into(),
+            next_cursor: 0xff,
+            _tag_buffer: 0,
+        };
+
+        let header = DescribeTopicPartitionsResponseHeader {
+            correlation_id: 0,
+            _tag_buffer: 0,
+        };
+
+        trace!("{:02x?}", header.to_bytes());
+        trace!("{:02x?}", body.to_bytes());
+    }
+}
 use std::ops::Add;
 
 use deku::DekuContainerWrite;
@@ -7,8 +66,7 @@ use crate::{
     cluster_metadata::{dumb_find_topic_metadata_by_name, KafkaRecord, RecordValue},
     kafka_types::uuid::UUID,
     BrokerIdArray, DescribeTopicPartitionsRequest, DescribeTopicPartitionsResponseBody,
-    DescribeTopicPartitionsV0TopicArray, DescribeTopicPartitionsV0TopicArrayItem,
-    PartitionResponse, UNKNOWN_TOPIC_OR_PARTITION,
+    DescribeTopicPartitionsV0TopicArrayItem, PartitionResponse, UNKNOWN_TOPIC_OR_PARTITION,
 };
 
 pub async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result<Vec<u8>, u8> {
@@ -120,11 +178,8 @@ pub async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Re
 
     let body = DescribeTopicPartitionsResponseBody {
         throttle_time: 0,
-        topics: DescribeTopicPartitionsV0TopicArray {
-            length: (topics.len() as u8) + 1, // Hate this
-            topics: topics,
-        },
-        next_cursor: u32::from_be_bytes([0xff, 0x0, 0x0, 0x0]), //u32::from_be_bytes([0x2, 0x2, 0x2, 0x2]), //CompactString::new("test".into()), // is null :/
+        topics: topics.into(),
+        next_cursor: u32::from_be_bytes([0xff, 0x0, 0x0, 0x0]),
         _tag_buffer: 0,
     };
 
