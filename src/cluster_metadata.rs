@@ -1,4 +1,37 @@
-use std::{io::BufReader, path::PathBuf, str::FromStr};
+use std::{
+    io::BufReader,
+    io::{self, Seek, Write},
+    path::PathBuf,
+    str::FromStr,
+};
+/// A Write+Seek wrapper that logs all bytes written to it.
+struct LoggingWrite<W: Write + Seek> {
+    inner: W,
+    label: &'static str,
+}
+
+impl<W: Write + Seek> LoggingWrite<W> {
+    fn new(inner: W, label: &'static str) -> Self {
+        Self { inner, label }
+    }
+}
+
+impl<W: Write + Seek> Write for LoggingWrite<W> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let n = self.inner.write(buf)?;
+        println!("[{}] wrote bytes: {:02x?}", self.label, &buf[..n]);
+        Ok(n)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+impl<W: Write + Seek> Seek for LoggingWrite<W> {
+    fn seek(&mut self, pos: io::SeekFrom) -> io::Result<u64> {
+        self.inner.seek(pos)
+    }
+}
 
 //use crate::kafka_types::uuid::UUID;
 use crate::kafka_types::{uuid::UUID, varint::VarInt};
@@ -77,8 +110,10 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         self.base_offset.to_writer(writer, ctx)?;
 
         //ah shit, here we go again
-        let mut cursor = std::io::Cursor::new(vec![]);
-        let mut batch_writer = Writer::new(&mut cursor);
+        let cursor = std::io::Cursor::new(vec![]);
+        // Wrap the cursor in LoggingWrite to log all writes
+        let mut logging_cursor = LoggingWrite::new(cursor, "batch_cursor");
+        let mut batch_writer = Writer::new(&mut logging_cursor);
 
         // self.batch_length.to_writer(&mut batch_writer, ctx)?;
 
@@ -86,17 +121,35 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
             .to_writer(&mut batch_writer, ctx)?;
         self.magic_byte.to_writer(&mut batch_writer, ctx)?;
 
-        let mut c = std::io::Cursor::new(vec![]);
-        let mut buf = Writer::new(&mut c);
+        let c = std::io::Cursor::new(vec![]);
+        // Wrap the c cursor in LoggingWrite to log all writes
+        let mut logging_c = LoggingWrite::new(c, "crc_buf");
+        let mut buf = Writer::new(&mut logging_c);
 
         // The CRC is all the fields below CRC apparently?
         //self.crc.to_writer(&mut batch_writer, ctx)?;
+        debug!("[crc_buf] writing attributes: {:x?}", self.attributes);
         self.attributes.to_writer(&mut buf, ctx)?;
+        debug!(
+            "[crc_buf] writing last_offset_delta: {:x?}",
+            self.last_offset_delta
+        );
         self.last_offset_delta.to_writer(&mut buf, ctx)?;
+        debug!(
+            "[crc_buf] writing base_timestamp: {:x?}",
+            self.base_timestamp
+        );
         self.base_timestamp.to_writer(&mut buf, ctx)?;
+        debug!("[crc_buf] writing max_timestamp: {:x?}", self.max_timestamp);
         self.max_timestamp.to_writer(&mut buf, ctx)?;
+        debug!("[crc_buf] writing producer_id: {:x?}", self.producer_id);
         self.producer_id.to_writer(&mut buf, ctx)?;
+        debug!(
+            "[crc_buf] writing producer_epoch: {:x?}",
+            self.producer_epoch
+        );
         self.producer_epoch.to_writer(&mut buf, ctx)?;
+        debug!("[crc_buf] writing base_sequence: {:x?}", self.base_sequence);
         self.base_sequence.to_writer(&mut buf, ctx)?;
 
         // Count the number of records on the way out
@@ -105,6 +158,8 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         //self.record_len.to_writer(&mut buf, ctx)?;
         self.records.to_writer(&mut buf, ctx)?;
 
+        // Unwrap the logging writer to get the inner cursor, then get the bytes
+        let c = logging_c.inner;
         let lol = c.into_inner();
 
         let crc = crc32c(&lol);
@@ -119,10 +174,10 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         lol.to_writer(&mut batch_writer, ctx)?;
         batch_writer.finalize()?;
 
-        let batch = cursor.into_inner();
+        let batch = logging_cursor.inner.into_inner();
 
         let batch_len = batch.len() as u32;
-        println!("batch len is {batch_len}");
+        debug!("batch len is {batch_len}");
         batch_len.to_writer(writer, ctx)?;
         writer.write_bytes(&batch)?;
 
