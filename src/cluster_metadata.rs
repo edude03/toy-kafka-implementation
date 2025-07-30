@@ -128,6 +128,17 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
 
 #[derive(Debug, DekuRead, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+struct Header {
+    key_len: VarInt,
+    #[deku(count = "key_len.0")]
+    key: Vec<u8>,
+    value_len: VarInt,
+    #[deku(count = "value_len.0")]
+    value: Vec<u8>,
+}
+
+#[derive(Debug, DekuRead, DekuWrite)]
+#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 pub struct Record {
     length: VarInt,
     attributes: u8,
@@ -137,7 +148,9 @@ pub struct Record {
     value_length: VarInt,
     #[deku(count = "value_length.0")]
     pub value: Vec<u8>,
-    header_array_count: u8,
+    header_count: u8,
+    #[deku(count = "header_count")]
+    pub header: Vec<Header>,
 }
 
 #[derive(Debug, DekuRead, DekuWrite)]
