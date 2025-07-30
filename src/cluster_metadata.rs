@@ -82,20 +82,20 @@ impl OnDiskPartition {
 #[derive(Debug, DekuRead, DekuWrite)]
 #[deku(endian = "big")]
 pub struct RecordBatch {
-    base_offset: u64,
-    batch_length: u32,
-    partition_leader_epoch: u32,
+    pub base_offset: u64,
+    pub batch_length: u32,
+    pub partition_leader_epoch: u32,
     #[deku(assert_eq = "0x02")]
-    magic_byte: u8,
-    crc: u32,
-    attributes: u16,
-    last_offset_delta: u32,
-    base_timestamp: u64,
-    max_timestamp: u64,
-    producer_id: i64,
-    producer_epoch: i16,
-    base_sequence: i32,
-    record_len: i32, // TODO, this could be a compactarray if the size becomes generic
+    pub magic_byte: u8,
+    pub crc: u32,
+    pub attributes: u16,
+    pub last_offset_delta: u32,
+    pub base_timestamp: u64,
+    pub max_timestamp: u64,
+    pub producer_id: i64,
+    pub producer_epoch: i16,
+    pub base_sequence: i32,
+    pub record_len: i32, // TODO, this could be a compactarray if the size becomes generic
     // TODO: Figure out if the records are always in the same order on disk so we can atleast seperate partition records from topic records
     #[deku(count = "record_len")]
     pub records: Vec<Record>, //pub records: CompactArray<Record>,

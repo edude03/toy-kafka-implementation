@@ -201,6 +201,30 @@ async fn fetch_partition(index: u32, topic_name: CompactString) -> Result<Vec<Re
         .map(|p| p.records)
 }
 
+fn flatten_recordbatch(rbs: Vec<RecordBatch>) -> RecordBatch {
+    let records = rbs
+        .into_iter()
+        .flat_map(|r| r.records)
+        .collect::<Vec<cluster_metadata::Record>>();
+
+    RecordBatch {
+        base_offset: 0,
+        batch_length: 0,
+        partition_leader_epoch: 0,
+        magic_byte: 0,
+        crc: 0,
+        attributes: 0,
+        last_offset_delta: 0,
+        base_timestamp: 0,
+        max_timestamp: 0,
+        producer_id: 0,
+        producer_epoch: 0,
+        base_sequence: 0,
+        record_len: 0,
+        records,
+    }
+}
+
 pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
     trace!("fetch request {r:?}");
 
@@ -249,7 +273,7 @@ pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
                         aborted_transactions: CompactArray::new(),
                         preferred_read_replica: 100,
                         records_len: UnsignedVarInt((t.len() + 1) as u64),
-                        records: t,
+                        records: vec![flatten_recordbatch(t)],
                         _tagged_fields: 0,
                     })
                     .collect::<Vec<PartitionResponse>>()
