@@ -52,7 +52,7 @@ pub struct RecordBatch {
     base_offset: u64,
     batch_length: u32,
     partition_leader_epoch: u32,
-    #[deku(magic = b"\x02")]
+    #[deku(assert_eq = "0x02")]
     magic_byte: u8,
     crc: u32,
     attributes: u16,
@@ -236,7 +236,7 @@ async fn read_metadata_file(path: PathBuf) -> Result<Vec<RecordBatch>, ()> {
 
     loop {
         match RecordBatch::from_reader((&mut input, 0)) {
-            Ok((_, rb)) => {
+            Ok((offset, rb)) => {
                 batches.push(rb);
             }
             Err(e) => {
