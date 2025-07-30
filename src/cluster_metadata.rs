@@ -52,6 +52,7 @@ pub struct RecordBatch {
     base_offset: u64,
     batch_length: u32,
     partition_leader_epoch: u32,
+    #[deku(magic = b"0x02")]
     magic_byte: u8,
     crc: u32,
     attributes: u16,
