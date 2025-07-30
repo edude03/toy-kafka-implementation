@@ -128,7 +128,7 @@ struct PartitionResponse {
     aborted_transactions: CompactArray<AbortedTransaction>,
     preferred_read_replica: i32,
     records_len: UnsignedVarInt,
-    #[deku(count = "records_len.0")]
+    #[deku(count = "records_len.0 + 1")]
     records: Vec<crate::cluster_metadata::RecordBatch>, //CompactArray<RecordBatch>,
     _tagged_fields: u8,
 }

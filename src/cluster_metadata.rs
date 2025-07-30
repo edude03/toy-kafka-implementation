@@ -295,7 +295,7 @@ async fn read_metadata_file(path: PathBuf) -> Result<Vec<RecordBatch>, ()> {
 
     loop {
         match RecordBatch::from_reader((&mut input, 0)) {
-            Ok((offset, rb)) => {
+            Ok((_, rb)) => {
                 batches.push(rb);
             }
             Err(e) => {

@@ -35,7 +35,7 @@ pub async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Re
 
                 let out = match &kr.value {
                     RecordValue::TopicRecord {
-                        version,
+                        version: _,
                         topic_name,
                         topic_id: in_topic,
                         tagged_field_count,
