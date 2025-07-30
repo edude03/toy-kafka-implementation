@@ -9,7 +9,7 @@ use crate::{
         compactarray::CompactArray,
         compactstring::CompactString,
         uuid::UUID,
-        varint::{UnsignedVarInt, VarInt},
+        varint::UnsignedVarInt,
     },
 };
 
@@ -198,7 +198,7 @@ async fn topic_id_to_name(topic_id: UUID) -> Option<CompactString> {
 async fn fetch_partition(index: u32, topic_name: CompactString) -> Result<Vec<RecordBatch>, ()> {
     OnDiskPartition::new(index, topic_name)
         .await
-        .map(|p| p.records)
+        .map(|p| p. )
 }
 
 pub async fn handle_fetch(r: FetchRequest) -> Result<Vec<u8>, ()> {
