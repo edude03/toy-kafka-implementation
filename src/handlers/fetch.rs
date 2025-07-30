@@ -1,6 +1,6 @@
 use deku::{DekuContainerRead, DekuContainerWrite, DekuRead, DekuWrite, DekuWriter};
 use futures::{future::join_all, StreamExt};
-use tracing::{debug, trace};
+use tracing::trace;
 use zerocopy::IntoBytes;
 
 use crate::{
@@ -41,43 +41,43 @@ const UNKNOWN_TOPIC: i16 = 100;
 #[derive(Debug, DekuRead)]
 #[deku(endian = "big")]
 pub struct FetchRequest {
-    max_wait_ms: i32,
-    min_bytes: i32,
-    max_bytes: i32,
-    isolation_level: i8,
-    session_id: i32,
-    session_epoch: i32,
-    topics: CompactArray<Topic>,
-    forgotten_topics_data: CompactArray<ForgottenTopic>,
-    rack_id: CompactString,
+    pub max_wait_ms: i32,
+    pub min_bytes: i32,
+    pub max_bytes: i32,
+    pub isolation_level: i8,
+    pub session_id: i32,
+    pub session_epoch: i32,
+    pub topics: CompactArray<Topic>,
+    pub forgotten_topics_data: CompactArray<ForgottenTopic>,
+    pub rack_id: CompactString,
 }
 
 #[derive(Debug, DekuRead)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-struct Topic {
-    topic_id: UUID,
+pub struct Topic {
+    pub topic_id: UUID,
     pub partitions: CompactArray<Partition>,
-    _tagged_fields: u8,
+    pub _tagged_fields: u8,
 }
 
 #[derive(Debug, DekuRead)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
 
-struct Partition {
-    partition: i32,
-    current_leader_epoch: i32,
-    fetch_offset: i64,
-    last_fetched_epoch: i32,
-    log_start_offset: i64,
-    partition_max_bytes: i32,
+pub struct Partition {
+    pub partition: i32,
+    pub current_leader_epoch: i32,
+    pub fetch_offset: i64,
+    pub last_fetched_epoch: i32,
+    pub log_start_offset: i64,
+    pub partition_max_bytes: i32,
 }
 
 #[derive(Debug, DekuRead)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-struct ForgottenTopic {
-    topic_id: UUID,
-    partitions: i32,
-    _tagged_fields: u8,
+pub struct ForgottenTopic {
+    pub topic_id: UUID,
+    pub partitions: i32,
+    pub _tagged_fields: u8,
 }
 
 /*
@@ -118,7 +118,7 @@ pub struct Response {
 }
 
 #[derive(Debug)]
-struct PartitionResponse {
+pub struct PartitionResponse {
     partition_index: i32,
     error_code: i16,
     high_watermark: i64,
@@ -126,7 +126,7 @@ struct PartitionResponse {
     log_start_offset: i64,
     aborted_transactions: CompactArray<AbortedTransaction>,
     preferred_read_replica: i32,
-    records_len: UnsignedVarInt,
+    pub records_len: UnsignedVarInt,
     records: Vec<crate::cluster_metadata::RecordBatch>, //CompactArray<RecordBatch>,
     _tagged_fields: u8,
 }
@@ -161,23 +161,6 @@ impl DekuWriter<deku::ctx::Endian> for PartitionResponse {
         Ok(())
     }
 }
-
-// #[derive(Debug, DekuWrite)]
-// #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-// struct PartitionResponseFail {
-//     partition_index: i32,
-//     error_code: i16,
-// }
-
-// #[derive(Debug, DekuWrite)]
-// #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian", id_type = "_")]
-
-// enum PartitionResponse {
-//     #[deku(id = 123)]
-//     Ok(PartitionResponseOK),
-//     #[deku(id = 432)]
-//     Err(PartitionResponseFail),
-// }
 
 #[derive(Debug, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
@@ -329,6 +312,7 @@ mod tests {
     use bytes::Buf;
     use deku::DekuContainerRead;
     use hexlit::hex;
+    use tracing::debug;
 
     #[test]
     fn basic() {
@@ -356,7 +340,6 @@ mod tests {
     #[test]
     fn fetch_unknown_topic() {
         env_logger::init();
-        //let input = hex!("000000300001001045b4e2f7000c6b61666b612d74657374657200000001f4000000010320000000000000000000000001010100");
         let input = hex!("00000060000100104c8f91a700096b61666b612d636c6900000001f40000000103200000000000000000000000020000000000000000000000000046310200000000ffffffff000000000000ffffffffffffffffffff0000000000010100");
         let mut rdr = input.reader();
 

@@ -1,12 +1,7 @@
-use std::{
-    cmp::{max, min},
-    iter,
-};
-
 use deku::{ctx::Endian, no_std_io, writer::Writer, DekuError, DekuReader, DekuWriter};
 use tracing::trace;
 
-use crate::kafka_types::varint::{UnsignedVarInt, VarInt};
+use crate::kafka_types::varint::UnsignedVarInt;
 
 // TODO: Impl array methods like iter() to make it easier to work with
 #[derive(Debug, PartialEq)]

@@ -45,7 +45,10 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
         debug!("Waiting for bytes");
         match stream.read_exact(&mut message_size).await {
             Ok(_) => {
-                debug!("Gottem")
+                info!(
+                    "Read {} bytes in successfully",
+                    u32::from_be_bytes(message_size)
+                )
             }
             Err(ref e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
                 debug!("Connection closed by peer");
@@ -82,7 +85,7 @@ async fn handle_stream(mut stream: TcpStream) -> Result<(), ()> {
             codecrafters_kafka::RequestType::Fetch => {
                 debug!("Got a fetch request, decoding it");
                 let (left, r) = handlers::fetch::FetchRequest::from_bytes((&buf, read))
-                    .expect("Couldnt decode fetch request");
+                    .expect("Failed to decode fetch request");
 
                 debug!("Left after parsing {left:?}");
 

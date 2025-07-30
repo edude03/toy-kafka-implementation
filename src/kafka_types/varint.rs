@@ -1,7 +1,4 @@
-use deku::{
-    ctx::Endian, no_std_io, prelude::DekuReader, reader::Reader, DekuContainerRead, DekuError,
-    DekuWriter,
-};
+use deku::{ctx::Endian, no_std_io, prelude::DekuReader, reader::Reader, DekuError, DekuWriter};
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct UnsignedVarInt(pub u64);
 
@@ -66,7 +63,7 @@ impl Into<UnsignedVarInt> for VarInt {
 impl<'a> DekuReader<'a, deku::ctx::Endian> for VarInt {
     fn from_reader_with_ctx<R: no_std_io::Read + no_std_io::Seek>(
         reader: &mut Reader<R>,
-        ctx: deku::ctx::Endian,
+        _ctx: deku::ctx::Endian,
     ) -> Result<Self, DekuError>
     where
         Self: Sized,
@@ -121,7 +118,7 @@ pub struct VarIntCtx(pub i64);
 impl<'a> DekuReader<'a, Endian> for VarIntCtx {
     fn from_reader_with_ctx<R: no_std_io::Read + no_std_io::Seek>(
         reader: &mut Reader<R>,
-        ctx: Endian,
+        _ctx: Endian,
     ) -> Result<Self, DekuError>
     where
         Self: Sized,
@@ -167,7 +164,7 @@ mod tests {
             0x01, 0x90, 0x01, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E,
             0x0F, 0x10,
         ];
-        let ((remaining, _), decoded) = TestStruct::from_bytes((&data, 0)).unwrap();
+        let ((remaining, _), _decoded) = TestStruct::from_bytes((&data, 0)).unwrap();
         assert_eq!(remaining, &[]);
     }
 }

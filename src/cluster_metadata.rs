@@ -185,15 +185,16 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
     }
 }
 
+// Should be implemented as a map for random access, but in practice this is fine
 #[derive(Debug, DekuRead, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-struct Header {
-    key_len: i32,
+pub struct Header {
+    pub key_len: i32,
     #[deku(count = "key_len")]
-    key: Vec<u8>,
-    value_len: i32,
+    pub key: Vec<u8>,
+    pub value_len: i32,
     #[deku(count = "value_len")]
-    value: Vec<u8>,
+    pub value: Vec<u8>,
 }
 
 #[derive(Debug, DekuRead, DekuWrite)]
@@ -217,6 +218,8 @@ pub struct Record {
 pub struct KafkaRecord {
     // Hack, read in frame_version and t since all records seem to have them
     // That way we can extract t, and automatically have Value be the correct type
+    // The problem being that frameversion comes before T, but we need T to figure out what the rest of the Record
+    // should be, otherwise could parse directly into a record value
     // These three fields should really be part of the RecordValue, but again I think this is ok
     frame_version: u8,
     t: u8,
@@ -295,7 +298,7 @@ async fn read_metadata_file(path: PathBuf) -> Result<Vec<RecordBatch>, ()> {
 
     loop {
         match RecordBatch::from_reader((&mut input, 0)) {
-            Ok((_, rb)) => {
+            Ok((_offset, rb)) => {
                 batches.push(rb);
             }
             Err(e) => {
@@ -332,7 +335,7 @@ pub async fn dumb_find_topic_metadata_by_name(
 
 // Called dumb because it's implemented just like the _by_name version that sucks
 // one improvement would be to make it functional -> move the reading of metadata out of here
-// and maybe impl it on the metadata itsself so that the finding can be done outside too.
+// and maybe impl it on the metadata its self so that the finding can be done outside too.
 // That way, we could also have small functions - split the reading, finding and computing of the path to some
 // higher function that knows _which_ metadata is needed for the current task
 pub async fn dumb_find_topic_by_uuid(target_topic_uuid: &UUID) -> Result<Option<RecordBatch>, ()> {

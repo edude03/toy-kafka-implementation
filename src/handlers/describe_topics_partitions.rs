@@ -13,7 +13,7 @@ use crate::{
 
 pub async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Result<Vec<u8>, u8> {
     // for each topic_id in the input, map it to a response, error response if it can't be found, otherwise into<Response> otherwise
-    let cs = r.topics.topics;
+    let cs = r.topics.content;
 
     // TODO: Revert this to a stream once I get the refs right
     let mut topics: Vec<DescribeTopicPartitionsV0TopicArrayItem> = vec![];
@@ -36,12 +36,19 @@ pub async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Re
                 let out = match &kr.value {
                     RecordValue::TopicRecord {
                         version: _,
-                        topic_name,
+                        topic_name: _,
                         topic_id: in_topic,
-                        tagged_field_count,
+                        tagged_field_count: _,
                     } => {
-                        topic_id = in_topic.clone();
+                        // HACK: TLDR, inside the kafka cluster metadata, the data is typically organized
+                        // like [TopicRecord, PartitionRecord[0], PartitionRecord[1], ...].
+                        // I need the topic id from the topic record since we're looking the topic up by its name
+                        // but the id is in the response, but because of the way the parser is implemented
+                        // I can't just get() the topic record, I need to iterate until I see it.
+                        // but when I see it, I don't want to stop iterating because we expect the PartitionRecords to come later
+                        // thus we extract the value then return none
 
+                        topic_id = in_topic.clone();
                         None
                     }
                     RecordValue::PartitionRecord {
@@ -71,13 +78,11 @@ pub async fn describe_topics_partitions(r: DescribeTopicPartitionsRequest) -> Re
                         },
                         leader_id: *leader_id,
                         leader_epoch: *leader_epoch,
-                        replica_nodes: BrokerIdArray::new(vec![]),
-                        is_r_nodes: BrokerIdArray::new(vec![]),
-                        eligible_leader_replicas: BrokerIdArray::new(
-                            vec![leader_id.to_owned()].into(),
-                        ),
-                        last_known_elr: BrokerIdArray::new(vec![]),
-                        offline_replicas: BrokerIdArray::new(vec![9]),
+                        replica_nodes: BrokerIdArray::new(),
+                        is_r_nodes: BrokerIdArray::new(),
+                        eligible_leader_replicas: vec![leader_id.to_owned()].into(),
+                        last_known_elr: BrokerIdArray::new(),
+                        offline_replicas: vec![9].into(),
                         tag_buffer: 0,
                     }),
                     _ => None,

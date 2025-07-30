@@ -1,7 +1,6 @@
 use deku::prelude::*;
-use tracing::{debug, trace};
 
-use crate::kafka_types::uuid::UUID;
+use crate::kafka_types::{compactarray::CompactArray, uuid::UUID};
 
 pub mod cluster_metadata;
 pub mod handlers;
@@ -59,13 +58,15 @@ pub struct TopicItem {
     _tag_buffer: u8,
 }
 
-#[derive(Debug, DekuRead)]
-#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-pub struct TopicArray {
-    pub length: u8,
-    #[deku(count = "length - 1")]
-    pub topics: Vec<TopicItem>,
-}
+type TopicArray = CompactArray<TopicItem>;
+
+// #[derive(Debug, DekuRead)]
+// #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
+// pub struct TopicArray {
+//     pub length: u8,
+//     #[deku(count = "length - 1")]
+//     pub topics: Vec<TopicItem>,
+// }
 
 #[derive(Debug, DekuRead)]
 #[deku(endian = "big")]
@@ -148,7 +149,7 @@ pub struct AuthorizedOperations {
     #[deku(bits = 1)]
     pub describe_configs: u8,
     #[deku(bits = 1)]
-    pub alter_confgs: u8,
+    pub alter_configs: u8,
     #[deku(bits = 21)]
     // first 3 bits are? then 8 bits of content, is 11 of 32
     padding: u32,
@@ -181,24 +182,7 @@ pub struct DescribeTopicPartitionsResponseBody {
 }
 
 type BrokerId = i32;
-
-#[derive(Debug, DekuWrite)]
-#[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
-
-pub struct BrokerIdArray {
-    length: u8, // TODO: Impl writer for var int
-    #[deku(count = "length - 1")]
-    contents: Vec<BrokerId>,
-}
-
-impl BrokerIdArray {
-    pub fn new(input: Vec<BrokerId>) -> Self {
-        Self {
-            length: (input.len() as u8) + 1,
-            contents: input,
-        }
-    }
-}
+type BrokerIdArray = CompactArray<BrokerId>;
 
 #[derive(Debug, DekuWrite)]
 #[deku(endian = "endian", ctx = "endian: deku::ctx::Endian")]
@@ -235,6 +219,7 @@ impl Into<PartitionResponseArray> for Vec<PartitionResponse> {
 #[cfg(test)]
 mod tests {
     use deku::prelude::*;
+    use tracing::trace;
 
     use super::*;
 
@@ -253,7 +238,7 @@ mod tests {
             alter: 1,
             describe: 0,
             describe_configs: 1,
-            alter_confgs: 1,
+            alter_configs: 1,
             padding: 0,
         };
 
@@ -277,7 +262,7 @@ mod tests {
             alter: 1,
             describe: 0,
             describe_configs: 1,
-            alter_confgs: 1,
+            alter_configs: 1,
             padding: 0,
         };
 
