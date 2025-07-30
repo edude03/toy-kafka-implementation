@@ -1,4 +1,4 @@
-use deku::{DekuContainerRead, DekuContainerWrite, DekuRead, DekuWrite};
+use deku::{DekuContainerRead, DekuContainerWrite, DekuRead, DekuWrite, DekuWriter};
 use futures::{future::join_all, StreamExt};
 use tracing::{debug, trace};
 use zerocopy::IntoBytes;
@@ -131,6 +131,34 @@ struct PartitionResponse {
     #[deku(count = "records_len.0")]
     records: Vec<crate::cluster_metadata::RecordBatch>, //CompactArray<RecordBatch>,
     _tagged_fields: u8,
+}
+
+impl DekuWriter<deku::ctx::Endian> for PartitionResponse {
+    fn to_writer<W: deku::no_std_io::Write + deku::no_std_io::Seek>(
+        &self,
+        writer: &mut deku::writer::Writer<W>,
+        ctx: deku::ctx::Endian,
+    ) -> Result<(), deku::DekuError> {
+        let mut cursor = std::io::Cursor::new(vec![]);
+        let mut inner_writer = deku::writer::Writer::new(&mut cursor);
+
+        self.partition_index.to_writer(writer, ctx)?;
+        self.error_code.to_writer(writer, ctx)?;
+        self.high_watermark.to_writer(writer, ctx)?;
+        self.last_stable_offset.to_writer(writer, ctx)?;
+        self.log_start_offset.to_writer(writer, ctx)?;
+        self.aborted_transactions.to_writer(writer, ctx)?;
+        self.preferred_read_replica.to_writer(writer, ctx)?;
+
+        // self.records_len.to_writer(writer, ctx)?;
+        self.records.to_writer(&mut inner_writer, ctx)?;
+        let record_length = cursor.get_ref().len() as u32;
+        record_length.to_writer(writer, ctx);
+        writer.write_bytes(cursor.get_ref())?;
+        self._tagged_fields.to_writer(writer, ctx)?;
+
+        Ok(())
+    }
 }
 
 // #[derive(Debug, DekuWrite)]
