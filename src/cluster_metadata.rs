@@ -64,7 +64,7 @@ pub struct RecordBatch {
     base_sequence: i32,
     record_len: u32, // TODO, this could be a compactarray if the size becomes generic
     // TODO: Figure out if the records are always in the same order on disk so we can atleast seperate partition records from topic records
-    #[deku(count = "record_len + 1")]
+    #[deku(count = "record_len")]
     pub records: Vec<Record>, //pub records: CompactArray<Record>,
 }
 
