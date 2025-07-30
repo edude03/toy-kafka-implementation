@@ -150,9 +150,10 @@ impl DekuWriter<deku::ctx::Endian> for PartitionResponse {
 
         // self.records_len.to_writer(writer, ctx)?;
         self.records.to_writer(&mut inner_writer, ctx)?;
-        let record_length = cursor.get_ref().len() as u32;
+        let records = cursor.into_inner();
+        let record_length = records.len() as u32;
         record_length.to_writer(writer, ctx)?;
-        writer.write_bytes(cursor.get_ref())?;
+        writer.write_bytes(&records)?;
         self._tagged_fields.to_writer(writer, ctx)?;
 
         Ok(())
