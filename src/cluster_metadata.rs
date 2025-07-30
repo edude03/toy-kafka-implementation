@@ -153,7 +153,7 @@ impl DekuWriter<deku::ctx::Endian> for RecordBatch {
         self.base_sequence.to_writer(&mut buf, ctx)?;
 
         // Count the number of records on the way out
-        let record_len = self.records.len().saturating_add(1) as i32;
+        let record_len = self.records.len().saturating_add(0) as i32;
         record_len.to_writer(&mut buf, ctx)?;
         //self.record_len.to_writer(&mut buf, ctx)?;
         self.records.to_writer(&mut buf, ctx)?;
